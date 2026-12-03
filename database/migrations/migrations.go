@@ -16,4 +16,7 @@ var All = []db.Migration{
 	{Name: "2026_12_03_200100_add_expires_at_to_api_tokens_table", Run: addExpiresAtToApiTokensTable},
 	{Name: "2026_12_03_210000_add_owner_to_companies_and_contacts_table", Run: addOwnerToCompaniesAndContactsTable},
 	{Name: "2026_12_03_210100_add_assigned_to_to_activities_table", Run: addAssignedToToActivitiesTable},
+	{Name: "2026_12_03_220000_create_products_table", Run: createProductsTable},
+	{Name: "2026_12_03_220100_create_quotes_tables", Run: createQuotesTables},
+	{Name: "2026_12_03_220200_create_invoices_tables", Run: createInvoicesTables},
 }
