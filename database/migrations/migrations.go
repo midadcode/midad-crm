@@ -1,0 +1,15 @@
+package migrations
+
+import "go.laravel.com/db"
+
+var All = []db.Migration{
+	{Name: "0001_01_01_000000_create_users_table", Run: createUsersTable},
+	{Name: "0001_01_01_000001_create_cache_table", Run: createCacheTable},
+	{Name: "0001_01_01_000002_create_jobs_table", Run: createJobsTable},
+	{Name: "2026_12_03_100000_create_api_tokens_table", Run: createApiTokensTable},
+	{Name: "2026_12_03_100100_create_companies_table", Run: createCompaniesTable},
+	{Name: "2026_12_03_100200_create_contacts_table", Run: createContactsTable},
+	{Name: "2026_12_03_100300_create_pipeline_stages_table", Run: createPipelineStagesTable},
+	{Name: "2026_12_03_100400_create_deals_table", Run: createDealsTable},
+	{Name: "2026_12_03_100500_create_activities_table", Run: createActivitiesTable},
+}
