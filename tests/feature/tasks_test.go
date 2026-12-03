@@ -109,12 +109,18 @@ func TestTheTasksFeedIsOrderedAndFlagsOverdue(t *testing.T) {
 
 func TestTheTasksFeedFiltersByAssigneeAndDue(t *testing.T) {
 	client := tests.New(t)
+	// Freeze the clock at noon: the server buckets "today" by its own
+	// calendar day, so a plain time.Now().Add(2h) rolls into tomorrow
+	// late in the evening and the due=today assertion fails after 10 PM.
+	now := time.Now()
+	client.TravelTo(time.Date(now.Year(), now.Month(), now.Day(), 12, 0, 0, 0, now.Location()))
+
 	admin := client.Create(factories.User.State(withRole(models.RoleAdmin)))
 	member := client.Create(factories.User.State(withRole(models.RoleMember)))
 
-	overdueAt := time.Now().Add(-24 * time.Hour)
-	todayAt := time.Now().Add(2 * time.Hour)
-	monthAt := time.Now().Add(30 * 24 * time.Hour)
+	overdueAt := client.Now().Add(-24 * time.Hour)
+	todayAt := client.Now().Add(2 * time.Hour)
+	monthAt := client.Now().Add(30 * 24 * time.Hour)
 	client.Create(factories.Activity.State(taskAt(overdueAt, &admin)))
 	client.Create(factories.Activity.State(taskAt(todayAt, &member)))
 	client.Create(factories.Activity.State(taskAt(monthAt, &member)))
