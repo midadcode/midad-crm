@@ -9,7 +9,7 @@ import { products } from '@/resources/products';
 import {
     Avatar, Badge, Banner, Button, Card, Checkbox, Disclosure, EmptyState, ErrorState, Field, FormSection, IconButton,
     Confirm, FilterBar, Menu, Modal, MoneyInput, MultiSelect, SelectInput, TextArea, TextInput,
-    PageHeader, Progress, Breadcrumbs, Stepper, Rating, AvatarGroup, DatePicker, TimePicker, FileUpload, ColorPicker, BarChart, Sparkline, palette, RadioGroup, Skeleton, Spinner, Stat, StatusPill, Switch, Tabs, Tooltip,
+    PageHeader, Progress, Breadcrumbs, Stepper, Rating, AvatarGroup, DatePicker, TimePicker, FileUpload, ColorPicker, BarChart, Sparkline, palette, ContextMenu, Combobox, TagInput, RichText, SortableList, KanbanBoard, SkeletonCard, SkeletonText, type ComboOption, RadioGroup, Skeleton, Spinner, Stat, StatusPill, Switch, Tabs, Tooltip,
 } from '@/components/kit';
 import { useI18n } from '@/lib/i18n';
 import { withLayout } from '@/layouts/AppLayout';
@@ -18,6 +18,69 @@ const x = {
     en: { sec: 'Dates, files and navigation', crumbs: ['Home', 'Customers', 'Nile Logistics'], steps: ['Details', 'Items', 'Review', 'Send'], date: 'Due date', datePh: 'Pick a date', time: 'Reminder time', up: 'Drop files here or click to browse', upH: 'PDF, PNG or XLSX up to 5 MB', rating: 'Account health', color: 'Pipeline colour', charts: 'Charts', months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'], team: 'Account team' },
     ar: { sec: 'التواريخ والملفات والتنقل', crumbs: ['الرئيسية', 'العملاء', 'النيل للوجستيات'], steps: ['البيانات', 'البنود', 'المراجعة', 'الإرسال'], date: 'تاريخ الاستحقاق', datePh: 'اختر تاريخاً', time: 'وقت التذكير', up: 'اسحب الملفات هنا أو اضغط للاختيار', upH: 'PDF أو PNG أو XLSX حتى ٥ ميجا', rating: 'صحة الحساب', color: 'لون المسار', charts: 'الرسوم البيانية', months: ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو'], team: 'فريق الحساب' },
 };
+
+const y = {
+    en: { sec: 'Advanced inputs and boards', ctx: 'Right click or long press this card', ctxA: 'Nile Logistics', ctxB: 'Last contacted 3 days ago', open: 'Open', dup: 'Duplicate', del: 'Delete', combo: 'Assign owner', comboPh: 'Search people', none: 'No match', tags: 'Tags', tagsPh: 'Type and press Enter', rich: 'Internal note', richPh: 'Write a note for the team', sort: 'Quote line order', drag: 'Drag to reorder', kanban: 'Kanban board', move: 'Move to', emptyCol: 'Drop a card here', drawers: 'Drawer sides', dStart: 'From start', dEnd: 'From end', dBottom: 'Bottom sheet', dTitle: 'Drawer', loaders: 'Skeleton loaders', badges: 'Badge variants', dot: 'With dot', outline: 'Outline', cols: ['New', 'Negotiation', 'Won'], items: ['Site survey', 'Annual contract', 'Fleet service', 'Pilot order'], lines: ['Freight, Cairo to Alexandria', 'Cold storage, 30 days', 'Customs paperwork', 'Insurance cover'], people: ['Sara Hassan', 'Omar Fathy', 'Mona Adel', 'Karim Naguib', 'Hala Samir'] },
+    ar: { sec: 'مدخلات متقدمة ولوحات', ctx: 'كليك يمين أو ضغطة مطوّلة على الكارت', ctxA: 'النيل للوجستيات', ctxB: 'آخر تواصل من ٣ أيام', open: 'فتح', dup: 'تكرار', del: 'حذف', combo: 'تعيين المسؤول', comboPh: 'ابحث عن شخص', none: 'مفيش نتائج', tags: 'الوسوم', tagsPh: 'اكتب واضغط Enter', rich: 'ملاحظة داخلية', richPh: 'اكتب ملاحظة للفريق', sort: 'ترتيب بنود العرض', drag: 'اسحب لإعادة الترتيب', kanban: 'لوحة كانبان', move: 'نقل إلى', emptyCol: 'أفلت كارت هنا', drawers: 'جهات فتح الدرج', dStart: 'من البداية', dEnd: 'من النهاية', dBottom: 'ورقة سفلية', dTitle: 'درج', loaders: 'هياكل التحميل', badges: 'أشكال الشارات', dot: 'مع نقطة', outline: 'إطار', cols: ['جديد', 'تفاوض', 'رابحة'], items: ['معاينة الموقع', 'عقد سنوي', 'صيانة الأسطول', 'طلب تجريبي'], lines: ['شحن من القاهرة للإسكندرية', 'تخزين مبرد ٣٠ يوم', 'أوراق الجمارك', 'تغطية التأمين'], people: ['سارة حسن', 'عمر فتحي', 'منى عادل', 'كريم نجيب', 'هالة سمير'] },
+};
+
+function AdvancedDemo({ lang }: { lang: 'en' | 'ar' }) {
+    const k = y[lang];
+    const [owner, setOwner] = useState<ComboOption | null>(null);
+    const [tg, setTg] = useState<string[]>(lang === 'ar' ? ['تصدير', 'حكومي'] : ['export', 'priority']);
+    const [note, setNote] = useState('');
+    const [order, setOrder] = useState(() => k.lines.map((l, i) => ({ id: i, l })));
+    const [cards, setCards] = useState(() => k.items.map((l, i) => ({ id: i, l, col: ['new', 'neg', 'won', 'new'][i] })));
+    const [side, setSide] = useState<'start' | 'end' | 'bottom' | null>(null);
+    const toast = useToast();
+    const search = useMemo(() => (q: string) => new Promise<ComboOption[]>((r) => setTimeout(() => r(k.people.filter((p) => p.toLowerCase().includes(q.toLowerCase())).map((p, i) => ({ value: p, label: p, hint: ['CRM', 'Sales', 'Ops'][i % 3] }))), 450)), [k]);
+    const cols = [{ id: 'new', title: k.cols[0], tone: '#64748b' }, { id: 'neg', title: k.cols[1], tone: '#b45309' }, { id: 'won', title: k.cols[2], tone: '#4d7c0f' }];
+    return (
+        <>
+            <div className="grid gap-4 lg:grid-cols-2">
+                <Card className="grid content-start gap-4 p-5">
+                    <ContextMenu items={[{ label: k.open, icon: <Pencil size={15} />, onSelect: () => toast(k.open) }, { label: k.dup, icon: <Plus size={15} />, onSelect: () => toast(k.dup) }, { label: k.del, icon: <Trash2 size={15} />, danger: true, onSelect: () => toast(k.del) }]}>
+                        <div className="rounded-xl border border-dashed border-line-strong p-4 text-sm">
+                            <p className="font-semibold">{k.ctxA}</p>
+                            <p className="mt-1 text-muted">{k.ctxB}</p>
+                            <p className="mt-3 text-xs text-faint">{k.ctx}</p>
+                        </div>
+                    </ContextMenu>
+                    <Field label={k.combo}><Combobox label={k.combo} value={owner} onChange={setOwner} search={search} placeholder={k.comboPh} emptyText={k.none} /></Field>
+                    <Field label={k.tags}><TagInput label={k.tags} value={tg} onChange={setTg} placeholder={k.tagsPh} /></Field>
+                    <Field label={k.rich}><RichText label={k.rich} value={note} onChange={setNote} placeholder={k.richPh} minHeight={96} /></Field>
+                </Card>
+                <Card className="grid content-start gap-5 p-5">
+                    <div>
+                        <p className="mb-2 text-[13px] text-muted">{k.sort}</p>
+                        <SortableList items={order} onChange={setOrder} getKey={(o) => String(o.id)} dragLabel={k.drag} render={(o) => <span>{o.l}</span>} />
+                    </div>
+                    <div>
+                        <p className="mb-2 text-[13px] text-muted">{k.drawers}</p>
+                        <div className="flex flex-wrap gap-2">
+                            <Button variant="soft" onClick={() => setSide('start')}>{k.dStart}</Button>
+                            <Button variant="soft" onClick={() => setSide('end')}>{k.dEnd}</Button>
+                            <Button variant="soft" onClick={() => setSide('bottom')}>{k.dBottom}</Button>
+                        </div>
+                    </div>
+                    <div>
+                        <p className="mb-2 text-[13px] text-muted">{k.badges}</p>
+                        <div className="flex flex-wrap gap-2"><Badge tone="moss" dot>{k.dot}</Badge><Badge tone="teal" dot>{k.dot}</Badge><Badge tone="clay" outline>{k.outline}</Badge><Badge tone="slate" outline>{k.outline}</Badge></div>
+                    </div>
+                    <div>
+                        <p className="mb-2 text-[13px] text-muted">{k.loaders}</p>
+                        <div className="grid gap-3 sm:grid-cols-2"><SkeletonCard /><SkeletonText lines={4} /></div>
+                    </div>
+                </Card>
+            </div>
+            <p className="mb-3 mt-6 text-[13px] text-muted">{k.kanban}</p>
+            <KanbanBoard columns={cols} items={cards} columnOf={(c) => c.col} onMove={(c, to) => setCards(cards.map((x) => (x.id === c.id ? { ...x, col: to } : x)))} moveLabel={k.move} emptyText={k.emptyCol} renderCard={(c) => <span className="font-medium">{c.l}</span>} />
+            <Drawer open={side !== null} side={side ?? 'end'} title={k.dTitle} onClose={() => setSide(null)}>
+                <p className="text-sm text-muted">{k.ctxB}</p>
+            </Drawer>
+        </>
+    );
+}
 
 const copy = {
     en: {
@@ -313,6 +376,10 @@ export default function Gallery() {
                         </div>
                     </Card>
                 </div>
+            </Section>
+
+            <Section title={y[lang].sec}>
+                <AdvancedDemo lang={lang} />
             </Section>
         </>
     );

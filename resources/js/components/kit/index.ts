@@ -6,3 +6,4 @@ export * from './overlays';
 export * from './CommandPalette';
 export * from './resource';
 export * from './extras';
+export * from './advanced';

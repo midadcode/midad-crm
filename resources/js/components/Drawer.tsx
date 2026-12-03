@@ -11,6 +11,7 @@ export function Drawer({
     children,
     wide,
     footer,
+    side = 'end',
 }: {
     open: boolean;
     title: string;
@@ -18,12 +19,20 @@ export function Drawer({
     children: ReactNode;
     wide?: boolean;
     footer?: ReactNode;
+    /** `end` is the reading-end edge (right in English, left in Arabic), `start` the opposite one, `bottom` a sheet. */
+    side?: 'end' | 'start' | 'bottom';
 }) {
     const { dir, t } = useI18n();
 
     const ref = useDialog(open, onClose);
 
-    const fromStart = dir === 'rtl' ? '-100%' : '100%';
+    const rtl = dir === 'rtl';
+    const hidden = side === 'bottom' ? { y: '100%', opacity: 0.6 } : { x: (side === 'end') === rtl ? '-100%' : '100%', opacity: 0.6 };
+    const shown = { x: 0, y: 0, opacity: 1 };
+    const place =
+        side === 'bottom'
+            ? 'inset-x-0 bottom-0 max-h-[85vh] max-w-none rounded-t-3xl'
+            : `inset-y-0 ${side === 'end' ? 'end-0' : 'start-0'} ${wide ? 'max-w-[620px]' : 'max-w-[460px]'} max-md:inset-x-0 max-md:top-10 max-md:max-w-none max-md:rounded-t-3xl`;
 
     return (
         <AnimatePresence>
@@ -42,10 +51,10 @@ export function Drawer({
                         role="dialog"
                         aria-modal="true"
                         aria-label={title}
-                        className={`absolute inset-y-0 end-0 flex outline-none w-full ${wide ? 'max-w-[620px]' : 'max-w-[460px]'} flex-col bg-paper shadow-[0_0_60px_-10px_rgb(0_0_0/0.35)] max-md:inset-x-0 max-md:top-10 max-md:max-w-none max-md:rounded-t-3xl`}
-                        initial={{ x: fromStart, opacity: 0.6 }}
-                        animate={{ x: 0, opacity: 1 }}
-                        exit={{ x: fromStart, opacity: 0.6 }}
+                        className={`absolute flex w-full flex-col bg-paper shadow-[0_0_60px_-10px_rgb(0_0_0/0.35)] outline-none ${place}`}
+                        initial={hidden}
+                        animate={shown}
+                        exit={hidden}
                         transition={{ type: 'spring', stiffness: 380, damping: 38 }}
                     >
                         <header className="flex items-center justify-between border-b border-line px-6 py-4">
