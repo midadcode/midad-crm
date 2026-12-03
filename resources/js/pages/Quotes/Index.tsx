@@ -1,8 +1,3 @@
-import { DocList } from '@/components/Docs';
-import { withLayout } from '@/layouts/AppLayout';
+import { quotes } from '@/resources/documents';
 
-export default function Index() {
-    return <DocList kind="quotes" />;
-}
-
-Index.layout = withLayout;
+export default quotes.ListPage;

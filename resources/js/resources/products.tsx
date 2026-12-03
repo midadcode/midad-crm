@@ -13,6 +13,18 @@ export const products = defineResource<Product>({
     searchPlaceholder: 'products.search',
     deleteConfirm: 'products.confirmDelete',
     emptyText: 'doc.empty',
+    href: (p) => `/products/${p.id}`,
+    detail: {
+        title: (p) => p.name,
+        subtitle: (p) => p.sku,
+        facts: (p, { t, money }) => [
+            { label: t('products.sku'), value: <span dir="ltr">{p.sku}</span> },
+            { label: t('products.price'), value: <span className="font-medium tabular-nums">{money(p.price_cents, p.currency)}</span> },
+            { label: t('doc.currency'), value: p.currency },
+            { label: t('products.status'), value: <Badge tone={p.active ? 'moss' : 'neutral'}>{t(p.active ? 'products.active' : 'products.inactive')}</Badge> },
+            { label: t('products.description'), value: p.description },
+        ],
+    },
     filters: [
         {
             kind: 'segmented',

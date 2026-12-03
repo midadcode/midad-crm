@@ -1,8 +1,3 @@
-import { DocList } from '@/components/Docs';
-import { withLayout } from '@/layouts/AppLayout';
+import { invoices } from '@/resources/documents';
 
-export default function Index() {
-    return <DocList kind="invoices" />;
-}
-
-Index.layout = withLayout;
+export default invoices.ListPage;

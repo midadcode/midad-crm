@@ -32,7 +32,8 @@ export type ResourceConfig<T extends { id: number }> = {
     navLabel: TKey;
     newLabel: TKey;
     editLabel: TKey;
-    searchPlaceholder: TKey;
+    /** Omit when the list endpoint has no q filter: the search box is then not shown. */
+    searchPlaceholder?: TKey;
     deleteConfirm: TKey;
     emptyText?: TKey;
     columns: (ui: I18n) => Column<T>[];
@@ -46,6 +47,10 @@ export type ResourceConfig<T extends { id: number }> = {
     /** Where a row click goes. Omit to open the edit drawer. */
     href?: (row: T) => string;
     csv?: 'contacts' | 'companies';
+    /** Set false when editing happens on the detail page, so the row menu only offers Delete. */
+    editable?: boolean;
+    /** Wider create drawer, for builders. */
+    wideForm?: boolean;
     /** Detail page: heading, facts and where Back goes. */
     detail?: {
         title: (row: T) => string;
@@ -119,7 +124,7 @@ export function ResourceList<T extends { id: number }>({ config, embedded }: { c
             cell: (row) => (
                 <Menu
                     items={[
-                        { label: t('common.edit'), icon: <Pencil size={15} />, hidden: !canWrite, onSelect: () => setEditing(row) },
+                        { label: t('common.edit'), icon: <Pencil size={15} />, hidden: !canWrite || config.editable === false, onSelect: () => setEditing(row) },
                         { label: t('common.delete'), icon: <Trash2 size={15} />, danger: true, hidden: !canDelete, onSelect: () => setRemoving([row.id]) },
                     ]}
                 />
@@ -153,11 +158,15 @@ export function ResourceList<T extends { id: number }>({ config, embedded }: { c
             )}
             <FilterBar
                 search={q}
-                onSearch={(v) => {
-                    setQ(v);
-                    setPage(1);
-                }}
-                placeholder={t(config.searchPlaceholder)}
+                onSearch={
+                    config.searchPlaceholder
+                        ? (v) => {
+                              setQ(v);
+                              setPage(1);
+                          }
+                        : undefined
+                }
+                placeholder={config.searchPlaceholder ? t(config.searchPlaceholder) : undefined}
                 active={active}
                 onClear={() => setFilters({})}
                 trailing={embedded ? create : undefined}
@@ -177,7 +186,7 @@ export function ResourceList<T extends { id: number }>({ config, embedded }: { c
                 page={data}
                 loading={loading}
                 href={config.href}
-                onRow={config.href || !canWrite ? undefined : (row) => setEditing(row)}
+                onRow={config.href || !canWrite || config.editable === false ? undefined : (row) => setEditing(row)}
                 onPage={setPage}
                 emptyText={t(config.emptyText ?? 'common.noRecords')}
                 emptyAction={create || undefined}
@@ -191,7 +200,7 @@ export function ResourceList<T extends { id: number }>({ config, embedded }: { c
                     </Button>
                 )}
             />
-            <Drawer open={editing !== null} title={editing === 'new' ? t(config.newLabel) : t(config.editLabel)} onClose={() => setEditing(null)}>
+            <Drawer open={editing !== null} title={editing === 'new' ? t(config.newLabel) : t(config.editLabel)} onClose={() => setEditing(null)} wide={config.wideForm}>
                 {editing !== null &&
                     (config.form ? (
                         <config.form

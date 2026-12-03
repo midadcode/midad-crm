@@ -48,7 +48,16 @@ func Company(r *web.Request) *web.Response {
 }
 
 func Gallery(r *web.Request) *web.Response  { return inertia.Render("Gallery") }
-func Products(r *web.Request) *web.Response { return inertia.Render("Products") }
+func Products(r *web.Request) *web.Response { return inertia.Render("Products/Index") }
+
+func Product(r *web.Request) *web.Response {
+	product, err := model.FromRoute[models.Product](r, "product")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Products/Show", inertia.Props{"id": product.ID})
+}
 func Quotes(r *web.Request) *web.Response   { return inertia.Render("Quotes/Index") }
 func Invoices(r *web.Request) *web.Response { return inertia.Render("Invoices/Index") }
 
