@@ -14,7 +14,7 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 export function Button({ variant = 'primary', size = 'md', busy, className, children, disabled, ...rest }: ButtonProps) {
     const styles = {
-        primary: 'bg-ink text-paper hover:bg-graphite-2 active:bg-black',
+        primary: 'bg-ink text-paper hover:bg-ink/85 active:bg-ink/75',
         soft: 'bg-ink/[0.06] text-ink hover:bg-ink/10',
         ghost: 'text-muted hover:bg-ink/[0.06] hover:text-ink',
         danger: 'text-clay hover:bg-clay/10',

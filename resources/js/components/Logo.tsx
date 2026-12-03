@@ -12,7 +12,7 @@ export function Wordmark({ light = false }: { light?: boolean }) {
     return (
         <span className="flex items-center gap-2.5">
             <PencilMark />
-            <span className={`text-[17px] font-semibold tracking-tight ${light ? 'text-paper' : 'text-ink'}`}>
+            <span className={`text-[17px] font-semibold tracking-tight ${light ? 'text-cream' : 'text-ink'}`}>
                 مداد
                 <span className={`ms-1.5 text-[11px] font-medium tracking-[0.18em] ${light ? 'text-faint' : 'text-muted'}`}>
                     CRM

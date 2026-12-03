@@ -18,7 +18,7 @@ const icon: Record<Tone, ReactNode> = {
     warn: <TriangleAlert size={12} />,
 };
 const badge: Record<Tone, string> = {
-    ok: 'bg-pencil text-ink',
+    ok: 'bg-pencil text-night',
     bad: 'bg-clay text-white',
     info: 'bg-slate text-white',
     warn: 'bg-ochre text-white',
@@ -73,7 +73,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                             animate={{ opacity: 1, y: 0, scale: 1 }}
                             exit={{ opacity: 0, y: 8, scale: 0.98 }}
                             transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                            className="pointer-events-auto flex max-w-md items-center gap-2.5 rounded-full bg-graphite py-2 ps-3 pe-2 text-sm text-paper shadow-[0_10px_30px_-10px_rgb(0_0_0/0.5)]"
+                            className="pointer-events-auto flex max-w-md items-center gap-2.5 rounded-full bg-graphite py-2 ps-3 pe-2 text-sm text-cream shadow-[0_10px_30px_-10px_rgb(0_0_0/0.5)]"
                         >
                             <span className={`grid size-5 shrink-0 place-items-center rounded-full ${badge[toast.tone]}`}>{icon[toast.tone]}</span>
                             <span className="py-0.5">{toast.text}</span>
