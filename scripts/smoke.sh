@@ -53,4 +53,8 @@ expect "list users"             200 -H "$AUTH" "$BASE/users"
 expect "tasks feed"             200 -H "$AUTH" "$BASE/tasks"
 expect "tasks due=overdue"      200 -H "$AUTH" "$BASE/tasks?due=overdue"
 expect "filter by owner"        200 -H "$AUTH" "$BASE/companies?owner_id=1"
+expect "export contacts"        200 -H "$AUTH" "$BASE/contacts/export"
+expect "export companies"       200 -H "$AUTH" "$BASE/companies/export"
+printf 'name,industry\nSmoke Import Co,Software\n' > /tmp/smoke-import.csv
+expect "import companies"       200 -H "$AUTH" -F "file=@/tmp/smoke-import.csv" "$BASE/companies/import"
 echo "smoke test passed"

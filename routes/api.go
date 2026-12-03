@@ -12,6 +12,7 @@ import (
 	"app/handlers/apitokens"
 	"app/handlers/companies"
 	"app/handlers/contacts"
+	"app/handlers/csvex"
 	"app/handlers/deals"
 	"app/handlers/dealstages"
 	"app/handlers/me"
@@ -36,6 +37,10 @@ func API(route *routing.Router, cfg *config.Config) {
 	read.Get("/pipeline-stages", pipelinestages.Index)
 	read.Get("/users", users.Index)
 	read.Get("/tasks", tasks.Index)
+	read.Get("/contacts/export", csvex.ExportContacts)
+	read.Get("/companies/export", csvex.ExportCompanies)
+	write.Post("/contacts/import", csvex.ImportContacts)
+	write.Post("/companies/import", csvex.ImportCompanies)
 
 	read.Resource("companies", routing.Resource{Index: companies.Index, Show: companies.Show})
 	write.Resource("companies", routing.Resource{Store: companies.Store, Update: companies.Update})
