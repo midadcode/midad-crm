@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { PencilMark, Wordmark } from '@/components/Logo';
+import { NotificationsButton } from '@/components/Notifications';
 import { CommandPalette } from '@/components/kit/CommandPalette';
 import { Avatar, cx } from '@/components/ui';
 import { useI18n, type TKey } from '@/lib/i18n';
@@ -103,14 +104,17 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                     <Link href="/" className="focus-ring rounded-lg" aria-label="مداد">
                         {collapsed ? <PencilMark size={32} /> : <Wordmark light />}
                     </Link>
-                    <button
-                        onClick={toggleSidebar}
-                        aria-label={t(collapsed ? 'nav.expand' : 'nav.collapse')}
-                        aria-expanded={!collapsed}
-                        className="focus-ring grid size-8 place-items-center rounded-lg text-faint transition hover:bg-white/10 hover:text-cream"
-                    >
-                        <ChevronsLeft size={16} className={cx('transition-transform duration-300 rtl:-scale-x-100', collapsed && 'rotate-180')} />
-                    </button>
+                    <div className={cx('flex items-center', collapsed && 'flex-col gap-1')}>
+                        <NotificationsButton className="text-faint hover:text-cream" />
+                        <button
+                            onClick={toggleSidebar}
+                            aria-label={t(collapsed ? 'nav.expand' : 'nav.collapse')}
+                            aria-expanded={!collapsed}
+                            className="focus-ring grid size-8 place-items-center rounded-lg text-faint transition hover:bg-white/10 hover:text-cream"
+                        >
+                            <ChevronsLeft size={16} className={cx('transition-transform duration-300 rtl:-scale-x-100', collapsed && 'rotate-180')} />
+                        </button>
+                    </div>
                 </div>
                 <button
                     onClick={openPalette}
@@ -200,6 +204,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                     >
                         <Search size={17} />
                     </button>
+                    <NotificationsButton className="text-muted hover:!bg-ink/[0.06]" />
                     <ThemeToggle className="text-muted hover:!bg-ink/[0.06]" />
                     <LanguageToggle className="text-muted hover:!bg-ink/[0.06]" />
                     <button
