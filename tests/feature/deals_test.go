@@ -98,7 +98,7 @@ func TestADealShowsItsRelatedRecordsAndTimeline(t *testing.T) {
 
 func TestADealCanBeUpdatedAndDeleted(t *testing.T) {
 	client := tests.New(t)
-	user := client.Create(factories.User)
+	user := client.Create(factories.User.State(withRole(models.RoleAdmin)))
 	stage := client.Create(factories.PipelineStage)
 	deal := client.Create(factories.Deal.State(func(_ *factory.Faker, d *models.Deal) { d.PipelineStageID = stage.ID }))
 

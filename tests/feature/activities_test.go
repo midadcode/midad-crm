@@ -62,7 +62,7 @@ func TestAnActivityCanBeCompletedAndReopened(t *testing.T) {
 
 func TestAnActivityCanBeUpdatedAndDeleted(t *testing.T) {
 	client := tests.New(t)
-	user := client.Create(factories.User)
+	user := client.Create(factories.User.State(withRole(models.RoleAdmin)))
 	activity := client.Create(factories.Activity)
 
 	client.ActingAs(&user).PatchJSON("/api/v1/activities/"+itoa(activity.ID), map[string]any{"subject": "Renamed"}).

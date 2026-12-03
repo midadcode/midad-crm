@@ -12,4 +12,6 @@ var All = []db.Migration{
 	{Name: "2026_12_03_100300_create_pipeline_stages_table", Run: createPipelineStagesTable},
 	{Name: "2026_12_03_100400_create_deals_table", Run: createDealsTable},
 	{Name: "2026_12_03_100500_create_activities_table", Run: createActivitiesTable},
+	{Name: "2026_12_03_200000_add_role_to_users_table", Run: addRoleToUsersTable},
+	{Name: "2026_12_03_200100_add_expires_at_to_api_tokens_table", Run: addExpiresAtToApiTokensTable},
 }
