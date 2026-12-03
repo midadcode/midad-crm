@@ -111,14 +111,14 @@ func TestAQuoteGoesFromDraftToInvoiceThroughTheSession(t *testing.T) {
 		"company_id": company.ID,
 		"items":      []map[string]any{{"description": "Setup", "quantity": 2, "unit_price_cents": 5000}},
 	}).AssertCreated().AssertJSONPath("data.total_cents", float64(10000))
-	_ = created
+	quoteID := createdID(created)
 
 	client.ActingAs(&viewer).GetJSON("/app-api/quotes").AssertOK()
-	client.ActingAs(&viewer).PostJSON("/app-api/quotes/1/send", nil).AssertForbidden()
+	client.ActingAs(&viewer).PostJSON("/app-api/quotes/"+itoa(quoteID)+"/send", nil).AssertForbidden()
 
-	client.ActingAs(&user).Get("/quotes/1").AssertInertia("Quotes/Show").AssertProp("id", 1)
-	client.ActingAs(&user).PostJSON("/app-api/quotes/1/send", nil).AssertOK()
-	client.ActingAs(&user).PostJSON("/app-api/quotes/1/accept", nil).AssertOK()
-	client.ActingAs(&user).PostJSON("/app-api/quotes/1/invoice", nil).AssertCreated()
-	client.ActingAs(&user).Get("/invoices/1").AssertInertia("Invoices/Show")
+	client.ActingAs(&user).Get("/quotes/"+itoa(quoteID)).AssertInertia("Quotes/Show").AssertProp("id", float64(quoteID))
+	client.ActingAs(&user).PostJSON("/app-api/quotes/"+itoa(quoteID)+"/send", nil).AssertOK()
+	client.ActingAs(&user).PostJSON("/app-api/quotes/"+itoa(quoteID)+"/accept", nil).AssertOK()
+	invoice := client.ActingAs(&user).PostJSON("/app-api/quotes/"+itoa(quoteID)+"/invoice", nil).AssertCreated()
+	client.ActingAs(&user).Get("/invoices/" + itoa(createdID(invoice))).AssertInertia("Invoices/Show")
 }

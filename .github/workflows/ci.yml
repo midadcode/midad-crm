@@ -35,3 +35,35 @@ jobs:
         run: go build -o /dev/null .
       - name: Smoke test the running API
         run: ./scripts/smoke.sh
+
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: midad
+          POSTGRES_PASSWORD: midad
+          POSTGRES_DB: midad_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U midad -d midad_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://midad:midad@localhost:5432/midad_test?sslmode=disable
+      APP_KEY: base64:F+biq1wSSNErf7/p/wx5L0ojWuGXdXoS7UOJN3tQnuo=
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Environment
+        run: cp .env.example .env
+      - name: Migrate
+        run: go run . migrate
+      - name: Test the full suite on PostgreSQL
+        run: go test -race ./...

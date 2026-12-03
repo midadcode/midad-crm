@@ -41,7 +41,7 @@ func TestCompaniesAndContactsHaveOwners(t *testing.T) {
 	client.ActingAs(&admin).GetJSON("/api/v1/companies/"+itoa(company.ID)).AssertOK().
 		AssertJSONPath("data.owner.id", admin.ID)
 
-	client.ActingAs(&admin).PostJSON("/api/v1/contacts", map[string]any{
+	contact := client.ActingAs(&admin).PostJSON("/api/v1/contacts", map[string]any{
 		"first_name": "Sara", "last_name": "Hassan", "email": "sara@example.com", "owner_id": member.ID,
 	}).AssertCreated().
 		AssertJSONPath("data.owner_id", member.ID)
@@ -49,7 +49,7 @@ func TestCompaniesAndContactsHaveOwners(t *testing.T) {
 	client.ActingAs(&admin).PostJSON("/api/v1/companies", map[string]any{
 		"name": "Ghost", "owner_id": 999999,
 	}).AssertUnprocessable()
-	client.ActingAs(&admin).PatchJSON("/api/v1/contacts/1", map[string]any{
+	client.ActingAs(&admin).PatchJSON("/api/v1/contacts/"+itoa(createdID(contact)), map[string]any{
 		"owner_id": 999999,
 	}).AssertUnprocessable()
 }
