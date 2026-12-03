@@ -225,7 +225,7 @@ export function Popover({ open, onClose, trigger, children }: { open: boolean; o
     );
 }
 
-export function DatePicker({ value, onChange, placeholder, label, min, max }: { value: Date | null; onChange: (d: Date | null) => void; placeholder: string; label: string; min?: Date; max?: Date }) {
+export function DatePicker({ id, value, onChange, placeholder, label, min, max }: { id?: string; value: Date | null; onChange: (d: Date | null) => void; placeholder: string; label: string; min?: Date; max?: Date }) {
     const { lang } = useI18n();
     const [open, setOpen] = useState(false);
     const text = value ? new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium' }).format(value) : placeholder;
@@ -235,6 +235,7 @@ export function DatePicker({ value, onChange, placeholder, label, min, max }: { 
             onClose={() => setOpen(false)}
             trigger={
                 <button
+                    id={id}
                     type="button"
                     aria-label={label}
                     aria-haspopup="dialog"

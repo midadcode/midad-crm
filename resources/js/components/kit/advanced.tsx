@@ -81,6 +81,7 @@ export function ContextMenu({ items, children, className }: { items: ContextItem
 export type ComboOption = { value: string; label: string; hint?: string };
 
 export function Combobox({
+    id: inputId,
     value,
     onChange,
     search,
@@ -89,6 +90,7 @@ export function Combobox({
     label,
     minChars = 0,
 }: {
+    id?: string;
     value: ComboOption | null;
     onChange: (o: ComboOption | null) => void;
     search: (q: string) => Promise<ComboOption[]>;
@@ -149,6 +151,7 @@ export function Combobox({
                     </button>
                 ) : (
                     <input
+                        id={inputId}
                         role="combobox"
                         aria-label={label}
                         aria-expanded={open}
@@ -212,7 +215,7 @@ export function Combobox({
 
 /* ---------- TagInput ---------- */
 
-export function TagInput({ value, onChange, placeholder, label, max }: { value: string[]; onChange: (v: string[]) => void; placeholder: string; label: string; max?: number }) {
+export function TagInput({ id, value, onChange, placeholder, label, max }: { id?: string; value: string[]; onChange: (v: string[]) => void; placeholder: string; label: string; max?: number }) {
     const [text, setText] = useState('');
     const add = (raw: string) => {
         const t = raw.trim();
@@ -241,6 +244,7 @@ export function TagInput({ value, onChange, placeholder, label, max }: { value: 
                 ))}
             </AnimatePresence>
             <input
+                id={id}
                 aria-label={label}
                 value={text}
                 placeholder={value.length ? '' : placeholder}

@@ -10,7 +10,7 @@ import { fieldShell as box, toLatinDigits, useDismiss } from './shared';
 
 /* ---------- NumberStepper ---------- */
 
-export function NumberStepper({ value, onChange, min = 0, max = 999, step = 1, label }: { value: number; onChange: (n: number) => void; min?: number; max?: number; step?: number; label: string }) {
+export function NumberStepper({ id, value, onChange, min = 0, max = 999, step = 1, label }: { id?: string; value: number; onChange: (n: number) => void; min?: number; max?: number; step?: number; label: string }) {
     const { number } = useI18n();
     const set = (n: number) => onChange(Math.min(max, Math.max(min, n)));
     const btn = 'focus-ring grid h-full w-10 place-items-center text-muted transition-colors hover:bg-ink/[0.06] hover:text-ink active:scale-90 disabled:opacity-30';
@@ -20,6 +20,7 @@ export function NumberStepper({ value, onChange, min = 0, max = 999, step = 1, l
                 <Minus size={15} />
             </button>
             <input
+                id={id}
                 aria-label={label}
                 inputMode="numeric"
                 value={number(value)}
@@ -121,14 +122,14 @@ export function passwordScore(p: string): number {
     return s;
 }
 
-export function PasswordInput({ value, onChange, label, levels, placeholder }: { value: string; onChange: (v: string) => void; label: string; levels: [string, string, string, string, string]; placeholder?: string }) {
+export function PasswordInput({ id, value, onChange, label, levels, placeholder }: { id?: string; value: string; onChange: (v: string) => void; label: string; levels: [string, string, string, string, string]; placeholder?: string }) {
     const [show, setShow] = useState(false);
     const score = passwordScore(value);
     const tones = ['bg-clay', 'bg-clay', 'bg-pencil', 'bg-moss', 'bg-moss'];
     return (
         <div>
             <div className={cx(box, 'flex h-10 items-center')}>
-                <input aria-label={label} type={show ? 'text' : 'password'} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} dir="ltr" className="h-full min-w-0 flex-1 bg-transparent px-3 text-start outline-none" autoComplete="new-password" />
+                <input id={id} aria-label={label} type={show ? 'text' : 'password'} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} dir="ltr" className="h-full min-w-0 flex-1 bg-transparent px-3 text-start outline-none" autoComplete="new-password" />
                 <button type="button" aria-label={show ? 'hide' : 'show'} aria-pressed={show} onClick={() => setShow(!show)} className="focus-ring me-1 grid h-8 w-8 place-items-center rounded-md text-muted hover:bg-ink/[0.06] hover:text-ink">
                     {show ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
@@ -160,7 +161,7 @@ const countries = [
 ];
 
 /** Value is E.164-like text such as +201001234567. */
-export function PhoneInput({ value, onChange, label, placeholder }: { value: string; onChange: (v: string) => void; label: string; placeholder?: string }) {
+export function PhoneInput({ id, value, onChange, label, placeholder }: { id?: string; value: string; onChange: (v: string) => void; label: string; placeholder?: string }) {
     const { lang } = useI18n();
     const match = countries.find((k) => value.startsWith('+' + k.c)) ?? countries[0];
     const local = value.startsWith('+' + match.c) ? value.slice(match.c.length + 1) : value.replace(/^\+/, '');
@@ -174,7 +175,7 @@ export function PhoneInput({ value, onChange, label, placeholder }: { value: str
                     </option>
                 ))}
             </select>
-            <input aria-label={label} inputMode="tel" autoComplete="tel-national" placeholder={placeholder} value={local} onChange={(e) => onChange(`+${match.c}${digits(e.target.value)}`)} className="h-full w-0 min-w-0 flex-1 bg-transparent px-3 tabular-nums outline-none" />
+            <input id={id} aria-label={label} inputMode="tel" autoComplete="tel-national" placeholder={placeholder} value={local} onChange={(e) => onChange(`+${match.c}${digits(e.target.value)}`)} className="h-full w-0 min-w-0 flex-1 bg-transparent px-3 tabular-nums outline-none" />
         </div>
     );
 }
@@ -183,7 +184,7 @@ export function PhoneInput({ value, onChange, label, placeholder }: { value: str
 
 export type DateRange = { from: Date | null; to: Date | null };
 
-export function DateRangePicker({ value, onChange, placeholder, label }: { value: DateRange; onChange: (r: DateRange) => void; placeholder: string; label: string }) {
+export function DateRangePicker({ id, value, onChange, placeholder, label }: { id?: string; value: DateRange; onChange: (r: DateRange) => void; placeholder: string; label: string }) {
     const { lang } = useI18n();
     const [open, setOpen] = useState(false);
     const root = useRef<HTMLDivElement>(null);
@@ -200,7 +201,7 @@ export function DateRangePicker({ value, onChange, placeholder, label }: { value
     };
     return (
         <div ref={root} className="relative">
-            <button type="button" aria-label={label} aria-expanded={open} onClick={() => setOpen(!open)} className={cx('focus-ring flex h-10 w-full items-center rounded-lg border border-line bg-card px-3 text-start text-sm hover:border-line-strong', !value.from && 'text-faint')}>
+            <button id={id} type="button" aria-label={label} aria-expanded={open} onClick={() => setOpen(!open)} className={cx('focus-ring flex h-10 w-full items-center rounded-lg border border-line bg-card px-3 text-start text-sm hover:border-line-strong', !value.from && 'text-faint')}>
                 {text}
             </button>
             <AnimatePresence>

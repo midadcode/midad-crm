@@ -1,5 +1,5 @@
 import { Head } from '@inertiajs/react';
-import { Plus, Trash2, Pencil, Wallet, Users } from 'lucide-react';
+import { Mail, NotebookPen, Pencil, Phone, Plus, Trash2, Users, Wallet } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { DataTable, type Column } from '@/components/DataTable';
 import { Drawer } from '@/components/Drawer';
@@ -9,7 +9,7 @@ import { products } from '@/resources/products';
 import {
     Avatar, Badge, Banner, Button, Card, Checkbox, Disclosure, EmptyState, ErrorState, Field, FormSection, IconButton,
     Confirm, FilterBar, Menu, Modal, MoneyInput, MultiSelect, SelectInput, TextArea, TextInput,
-    PageHeader, Progress, Breadcrumbs, Stepper, Rating, AvatarGroup, DatePicker, TimePicker, FileUpload, ColorPicker, BarChart, Sparkline, palette, NumberStepper, Slider, OtpInput, PasswordInput, PhoneInput, DateRangePicker, ColumnsMenu, ExportButton, useVisibleColumns, type DateRange, ContextMenu, Combobox, TagInput, RichText, SortableList, KanbanBoard, SkeletonCard, SkeletonText, type ComboOption, RadioGroup, Skeleton, Spinner, Stat, StatusPill, Switch, Tabs, Tooltip,
+    PageHeader, Progress, Breadcrumbs, Stepper, Rating, AvatarGroup, DatePicker, TimePicker, FileUpload, ColorPicker, BarChart, Sparkline, palette, StageBar, Timeline, InlineEdit, KeyFields, RelatedTabs, NumberStepper, Slider, OtpInput, PasswordInput, PhoneInput, DateRangePicker, ColumnsMenu, ExportButton, useVisibleColumns, type DateRange, ContextMenu, Combobox, TagInput, RichText, SortableList, KanbanBoard, SkeletonCard, SkeletonText, type ComboOption, RadioGroup, Skeleton, Spinner, Stat, StatusPill, Switch, Tabs, Tooltip,
 } from '@/components/kit';
 import { useI18n } from '@/lib/i18n';
 import { withLayout } from '@/layouts/AppLayout';
@@ -18,6 +18,41 @@ const x = {
     en: { sec: 'Dates, files and navigation', crumbs: ['Home', 'Customers', 'Nile Logistics'], steps: ['Details', 'Items', 'Review', 'Send'], date: 'Due date', datePh: 'Pick a date', time: 'Reminder time', up: 'Drop files here or click to browse', upH: 'PDF, PNG or XLSX up to 5 MB', rating: 'Account health', color: 'Pipeline colour', charts: 'Charts', months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'], team: 'Account team' },
     ar: { sec: 'التواريخ والملفات والتنقل', crumbs: ['الرئيسية', 'العملاء', 'النيل للوجستيات'], steps: ['البيانات', 'البنود', 'المراجعة', 'الإرسال'], date: 'تاريخ الاستحقاق', datePh: 'اختر تاريخاً', time: 'وقت التذكير', up: 'اسحب الملفات هنا أو اضغط للاختيار', upH: 'PDF أو PNG أو XLSX حتى ٥ ميجا', rating: 'صحة الحساب', color: 'لون المسار', charts: 'الرسوم البيانية', months: ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو'], team: 'فريق الحساب' },
 };
+
+const r = {
+    en: { sec: 'Record page, stage 10', name: 'Nile Logistics', sub: 'Customer since March 2025', stage: 'Deal stage', stages: ['Lead', 'Qualified', 'Proposal', 'Negotiation', 'Won'], fields: ['Owner', 'Email', 'Phone', 'City', 'Annual value'], vals: ['Sara Hassan', 'billing@nile.example', '+20 100 123 4567', 'Cairo', 'EGP 1,240,000'], edit: 'Edit field', save: 'Save', cancel: 'Cancel', tabs: ['Activity', 'Deals', 'Contacts', 'Quotes'], empty: 'Nothing here yet', tl: [['Call logged', 'Agreed on pilot scope and delivery dates.', '2 h ago'], ['Quote sent', 'QT-0042 for EGP 310,000.', 'Yesterday'], ['Email received', 'Asked about cold storage pricing.', '3 days ago'], ['Note added', 'Decision maker is the operations director.', 'Last week']], deals: ['Fleet service renewal', 'Cold storage pilot'], people: ['Omar Fathy', 'Mona Adel', 'Karim Naguib'], quotes: ['QT-0042', 'QT-0039'] },
+    ar: { sec: 'صفحة السجل، المرحلة ١٠', name: 'النيل للوجستيات', sub: 'عميل منذ مارس ٢٠٢٥', stage: 'مرحلة الصفقة', stages: ['عميل محتمل', 'مؤهل', 'عرض', 'تفاوض', 'رابحة'], fields: ['المسؤول', 'البريد', 'الهاتف', 'المدينة', 'القيمة السنوية'], vals: ['سارة حسن', 'billing@nile.example', '+20 100 123 4567', 'القاهرة', '١٬٢٤٠٬٠٠٠ ج.م'], edit: 'تعديل الحقل', save: 'حفظ', cancel: 'إلغاء', tabs: ['النشاط', 'الصفقات', 'جهات الاتصال', 'العروض'], empty: 'لا يوجد شيء بعد', tl: [['تم تسجيل مكالمة', 'اتفقنا على نطاق التجربة ومواعيد التسليم.', 'من ساعتين'], ['تم إرسال عرض', 'QT-0042 بقيمة ٣١٠٬٠٠٠ ج.م.', 'أمس'], ['وصل بريد', 'استفسر عن أسعار التخزين المبرد.', 'من ٣ أيام'], ['تمت إضافة ملاحظة', 'صاحب القرار هو مدير العمليات.', 'الأسبوع الماضي']], deals: ['تجديد صيانة الأسطول', 'تجربة التخزين المبرد'], people: ['عمر فتحي', 'منى عادل', 'كريم نجيب'], quotes: ['QT-0042', 'QT-0039'] },
+};
+
+function RecordDemo({ lang }: { lang: 'en' | 'ar' }) {
+    const k = r[lang];
+    const [stage, setStage] = useState('negotiation');
+    const [vals, setVals] = useState(k.vals);
+    const ids = ['lead', 'qualified', 'proposal', 'negotiation', 'won'];
+    const icons = [<Phone size={14} />, <Pencil size={14} />, <Mail size={14} />, <NotebookPen size={14} />];
+    const list = (rows: string[]) => <ul className="grid gap-2">{rows.map((x) => <li key={x} className="flex items-center gap-3 rounded-xl border border-line px-3 py-2.5 text-sm"><Avatar name={x} size={28} />{x}</li>)}</ul>;
+    return (
+        <Card className="p-5">
+            <div className="mb-5 flex items-center gap-3">
+                <Avatar name={k.name} size={48} />
+                <div className="min-w-0"><h3 className="truncate text-lg font-semibold">{k.name}</h3><p className="text-sm text-muted">{k.sub}</p></div>
+            </div>
+            <StageBar label={k.stage} stages={ids.map((id, i) => ({ id, label: k.stages[i] }))} current={stage} onChange={setStage} />
+            <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+                <KeyFields items={k.fields.map((f, i) => ({ label: f, value: <InlineEdit label={f} ltr={i === 1 || i === 2} value={vals[i]} saveLabel={k.save} cancelLabel={k.cancel} onSave={(v) => setVals(vals.map((x, j) => (j === i ? v : x)))} /> }))} />
+                <RelatedTabs
+                    label={k.stage}
+                    tabs={[
+                        { value: 'activity', label: k.tabs[0], count: 4, content: <Timeline emptyText={k.empty} items={k.tl.map((t, i) => ({ id: i, icon: icons[i], title: t[0], body: t[1], time: t[2], tone: (['teal', 'moss', 'ink', 'clay'] as const)[i] }))} /> },
+                        { value: 'deals', label: k.tabs[1], count: 2, content: list(k.deals) },
+                        { value: 'contacts', label: k.tabs[2], count: 3, content: list(k.people) },
+                        { value: 'quotes', label: k.tabs[3], count: 2, content: list(k.quotes) },
+                    ]}
+                />
+            </div>
+        </Card>
+    );
+}
 
 const z = {
     en: { sec: 'Forms, stage 9', phone: 'Mobile number', phoneP: '100 123 4567', qty: 'Quantity', disc: 'Discount', otp: 'Verification code', pass: 'New password', passP: 'At least 8 characters', lv: ['', 'Weak', 'Fair', 'Good', 'Strong'], range: 'Reporting period', rangeP: 'Select a range', wiz: 'Wizard steps', steps: ['Customer', 'Items', 'Review'], next: 'Next', back: 'Back', done: 'Done' },
@@ -421,6 +456,10 @@ export default function Gallery() {
                         </div>
                     </Card>
                 </div>
+            </Section>
+
+            <Section title={r[lang].sec}>
+                <RecordDemo lang={lang} />
             </Section>
 
             <Section title={z[lang].sec}>
