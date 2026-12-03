@@ -290,6 +290,7 @@ func seedCommerceDemo(ctx context.Context, stages map[string]models.PipelineStag
 		d.Title = "Warehouse automation pilot"
 		d.CompanyID, d.ContactID = &textile.ID, &mahmoud.ID
 		d.PipelineStageID = stages["Qualified"].ID
+		d.OwnerID = &member.ID
 		d.AmountCents = 78000000 // 780,000 EGP
 	})
 	if err != nil {
@@ -300,6 +301,7 @@ func seedCommerceDemo(ctx context.Context, stages map[string]models.PipelineStag
 		d.Title = "Inventory system integration"
 		d.CompanyID, d.ContactID = &pharma.ID, &dina.ID
 		d.PipelineStageID = stages["Lead"].ID
+		d.OwnerID = &admin.ID
 		d.AmountCents = 32000000 // 320,000 EGP
 	})
 	if err != nil {
@@ -310,6 +312,7 @@ func seedCommerceDemo(ctx context.Context, stages map[string]models.PipelineStag
 		d.Title = "Booking platform renewal"
 		d.CompanyID, d.ContactID = &resorts.ID, &karim.ID
 		d.PipelineStageID = stages["Negotiation"].ID
+		d.OwnerID = &member.ID
 		d.AmountCents = 56000000 // 560,000 EGP
 	})
 	if err != nil {
@@ -320,6 +323,7 @@ func seedCommerceDemo(ctx context.Context, stages map[string]models.PipelineStag
 		d.Title = "Cold-chain monitoring"
 		d.CompanyID, d.ContactID = &delta.ID, &omar.ID
 		d.PipelineStageID = stages["Lost"].ID
+		d.OwnerID = &admin.ID
 		d.AmountCents = 15000000 // 150,000 EGP
 		d.ClosedAt = &now
 	})
