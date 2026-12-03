@@ -2,10 +2,12 @@ package seeders
 
 import (
 	"context"
+	"errors"
 	"os"
 	"time"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/config"
 	"go.laravel.com/date"
 	"go.laravel.com/model"
 
@@ -19,6 +21,19 @@ var All = []laravel.Seeder{
 }
 
 func database(ctx context.Context) error {
+	// Never seed over a production database that already has users: the demo
+	// deploy seeds a fresh production database (no users yet), and anything
+	// else needs an explicit CRM_SEED_FORCE=1.
+	if config.From(ctx).App.Env == config.Production && os.Getenv("CRM_SEED_FORCE") != "1" {
+		users, err := model.Query[models.User]().Count(ctx)
+		if err != nil {
+			return err
+		}
+		if users > 0 {
+			return errors.New("seeding is refused: this production database already has users (set CRM_SEED_FORCE=1 to override)")
+		}
+	}
+
 	user, err := factories.User.Create(ctx, func(user *models.User) {
 		user.Name = "Midad Admin"
 		user.Email = "admin@midad.dev"
