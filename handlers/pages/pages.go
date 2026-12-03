@@ -47,6 +47,7 @@ func Company(r *web.Request) *web.Response {
 	return inertia.Render("Companies/Show", inertia.Props{"id": company.ID})
 }
 
+func Gallery(r *web.Request) *web.Response  { return inertia.Render("Gallery") }
 func Products(r *web.Request) *web.Response { return inertia.Render("Products") }
 func Quotes(r *web.Request) *web.Response   { return inertia.Render("Quotes/Index") }
 func Invoices(r *web.Request) *web.Response { return inertia.Render("Invoices/Index") }

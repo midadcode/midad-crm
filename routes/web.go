@@ -47,6 +47,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/companies/{company}", pages.Company)
 		route.Get("/activities", pages.Activities)
 		route.Get("/tasks", pages.Tasks)
+		route.Get("/ui", pages.Gallery)
 		route.Get("/products", pages.Products)
 		route.Get("/quotes", pages.Quotes)
 		route.Get("/quotes/{quote}", pages.Quote)
