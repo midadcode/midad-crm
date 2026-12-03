@@ -2,9 +2,11 @@ import { Head } from '@inertiajs/react';
 import { Plus, Trash2, Pencil, Wallet, Users } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { DataTable, type Column } from '@/components/DataTable';
+import { Drawer } from '@/components/Drawer';
+import { useToast } from '@/components/Toast';
 import {
     Avatar, Badge, Banner, Button, Card, Checkbox, Disclosure, EmptyState, ErrorState, Field, FormSection, IconButton,
-    FilterBar, Menu, MoneyInput, MultiSelect, SelectInput, TextArea, TextInput,
+    Confirm, FilterBar, Menu, Modal, MoneyInput, MultiSelect, SelectInput, TextArea, TextInput,
     PageHeader, Progress, RadioGroup, Skeleton, Spinner, Stat, StatusPill, Switch, Tabs, Tooltip,
 } from '@/components/kit';
 import { useI18n } from '@/lib/i18n';
@@ -14,7 +16,7 @@ const copy = {
     en: {
         title: 'Component library',
         subtitle: 'Every building block the CRM is composed from, in every state.',
-        tables: 'Data table, filters and pagination', tSearch: 'Search customers', tName: 'Customer', tCity: 'City', tStatus: 'Status', tTotal: 'Billed', tBulk: 'Archive', tOpen: 'Open', tFilter: 'Status', forms: 'Form fields', fName: 'Company name', fNameH: 'As it appears on invoices.', fEmail: 'Billing email', fEmailE: 'Enter a valid email address.', fAmount: 'Credit limit', fTags: 'Tags', fTagsP: 'Choose tags', fNote: 'Notes', fStatus: 'Status', fSec: 'Billing', fSecD: 'Used on quotes and invoices.', fDis: 'Account ID', buttons: 'Buttons and actions', badges: 'Badges and status', stats: 'Stats', tabs: 'Tabs',
+        overlays: 'Dialogs, drawers and toasts', oModal: 'Open dialog', oConfirm: 'Delete record', oDrawer: 'Open drawer', oToast: 'Toast', oUndo: 'Toast with undo', oWarn: 'Warning toast', mT: 'Send quote to customer', mD: 'The customer gets a link to review and accept it.', mB: 'We will email Nile Logistics at billing@nile.example. You can still void the quote afterwards.', cT: 'Delete this contact?', cX: 'Sara Hassan and her activity history will be removed. This cannot be undone.', toastOk: 'Quote sent', toastUndo: 'Contact archived', toastWarn: 'Three tasks are overdue', tables: 'Data table, filters and pagination', tSearch: 'Search customers', tName: 'Customer', tCity: 'City', tStatus: 'Status', tTotal: 'Billed', tBulk: 'Archive', tOpen: 'Open', tFilter: 'Status', forms: 'Form fields', fName: 'Company name', fNameH: 'As it appears on invoices.', fEmail: 'Billing email', fEmailE: 'Enter a valid email address.', fAmount: 'Credit limit', fTags: 'Tags', fTagsP: 'Choose tags', fNote: 'Notes', fStatus: 'Status', fSec: 'Billing', fSecD: 'Used on quotes and invoices.', fDis: 'Account ID', buttons: 'Buttons and actions', badges: 'Badges and status', stats: 'Stats', tabs: 'Tabs',
         feedback: 'Banners and feedback', states: 'Empty, error and loading', controls: 'Selection controls',
         save: 'Save', soft: 'Soft', ghost: 'Ghost', del: 'Delete', busy: 'Saving', add: 'New record', edit: 'Edit', remove: 'Remove',
         revenue: 'Revenue this month', open: 'Open deals', paid: 'paid vs last month', all: 'All', mine: 'Mine', won: 'Won',
@@ -29,7 +31,7 @@ const copy = {
     ar: {
         title: 'مكتبة المكوّنات',
         subtitle: 'كل اللبنات اللي بيتكوّن منها النظام، بكل حالاتها.',
-        tables: 'الجداول والفلاتر والتصفح', tSearch: 'ابحث في العملاء', tName: 'العميل', tCity: 'المدينة', tStatus: 'الحالة', tTotal: 'المفوتر', tBulk: 'أرشفة', tOpen: 'فتح', tFilter: 'الحالة', forms: 'حقول النماذج', fName: 'اسم الشركة', fNameH: 'زي ما يظهر في الفواتير.', fEmail: 'بريد الفوترة', fEmailE: 'اكتب بريداً إلكترونياً صحيحاً.', fAmount: 'الحد الائتماني', fTags: 'الوسوم', fTagsP: 'اختر وسوماً', fNote: 'ملاحظات', fStatus: 'الحالة', fSec: 'الفوترة', fSecD: 'تُستخدم في عروض الأسعار والفواتير.', fDis: 'رقم الحساب', buttons: 'الأزرار والإجراءات', badges: 'الشارات والحالات', stats: 'المؤشرات', tabs: 'التبويبات',
+        overlays: 'النوافذ والأدراج والإشعارات', oModal: 'فتح نافذة', oConfirm: 'حذف سجل', oDrawer: 'فتح درج', oToast: 'إشعار', oUndo: 'إشعار مع تراجع', oWarn: 'إشعار تحذير', mT: 'إرسال عرض السعر للعميل', mD: 'العميل هيستلم رابط يراجع بيه العرض ويقبله.', mB: 'هنبعت إيميل لـ النيل للوجستيات على billing@nile.example. تقدر تلغي العرض بعد كده.', cT: 'حذف جهة الاتصال دي؟', cX: 'سارة حسن وسجل أنشطتها هيتحذفوا. مفيش رجوع.', toastOk: 'اتبعت عرض السعر', toastUndo: 'اتأرشفت جهة الاتصال', toastWarn: 'فيه ثلاث مهام متأخرة', tables: 'الجداول والفلاتر والتصفح', tSearch: 'ابحث في العملاء', tName: 'العميل', tCity: 'المدينة', tStatus: 'الحالة', tTotal: 'المفوتر', tBulk: 'أرشفة', tOpen: 'فتح', tFilter: 'الحالة', forms: 'حقول النماذج', fName: 'اسم الشركة', fNameH: 'زي ما يظهر في الفواتير.', fEmail: 'بريد الفوترة', fEmailE: 'اكتب بريداً إلكترونياً صحيحاً.', fAmount: 'الحد الائتماني', fTags: 'الوسوم', fTagsP: 'اختر وسوماً', fNote: 'ملاحظات', fStatus: 'الحالة', fSec: 'الفوترة', fSecD: 'تُستخدم في عروض الأسعار والفواتير.', fDis: 'رقم الحساب', buttons: 'الأزرار والإجراءات', badges: 'الشارات والحالات', stats: 'المؤشرات', tabs: 'التبويبات',
         feedback: 'التنبيهات والرسائل', states: 'الفارغ والخطأ والتحميل', controls: 'عناصر الاختيار',
         save: 'حفظ', soft: 'ثانوي', ghost: 'شفاف', del: 'حذف', busy: 'جارٍ الحفظ', add: 'سجل جديد', edit: 'تعديل', remove: 'إزالة',
         revenue: 'إيراد هذا الشهر', open: 'صفقات مفتوحة', paid: 'مقارنة بالشهر الماضي', all: 'الكل', mine: 'الخاصة بي', won: 'رابحة',
@@ -117,6 +119,10 @@ export default function Gallery() {
     const [check, setCheck] = useState(true);
     const [plan, setPlan] = useState<'monthly' | 'yearly'>('yearly');
     const [banner, setBanner] = useState(true);
+    const toast = useToast();
+    const [modal, setModal] = useState(false);
+    const [confirm, setConfirm] = useState(false);
+    const [drawer, setDrawer] = useState(false);
     const [tags, setTags] = useState<string[]>(['vip']);
     const tagOptions = [{ value: 'vip', label: 'VIP' }, { value: 'export', label: lang === 'ar' ? 'تصدير' : 'Export' }, { value: 'gov', label: lang === 'ar' ? 'حكومي' : 'Government' }];
 
@@ -124,6 +130,24 @@ export default function Gallery() {
         <>
             <Head title={c.title} />
             <PageHeader title={c.title} subtitle={c.subtitle} />
+
+            <Section title={c.overlays}>
+                <Card className="flex flex-wrap items-center gap-3 p-5">
+                    <Button variant="soft" onClick={() => setModal(true)}>{c.oModal}</Button>
+                    <Button variant="soft" onClick={() => setConfirm(true)}>{c.oConfirm}</Button>
+                    <Button variant="soft" onClick={() => setDrawer(true)}>{c.oDrawer}</Button>
+                    <Button variant="ghost" onClick={() => toast(c.toastOk)}>{c.oToast}</Button>
+                    <Button variant="ghost" onClick={() => toast(c.toastUndo, 'info', { action: { label: lang === 'ar' ? 'تراجع' : 'Undo', onClick: () => toast(c.ok) } })}>{c.oUndo}</Button>
+                    <Button variant="ghost" onClick={() => toast(c.toastWarn, 'warn')}>{c.oWarn}</Button>
+                </Card>
+                <Modal open={modal} onClose={() => setModal(false)} title={c.mT} description={c.mD} footer={<><Button variant="ghost" onClick={() => setModal(false)}>{c.remove}</Button><Button data-autofocus onClick={() => { setModal(false); toast(c.toastOk); }}>{c.save}</Button></>}>
+                    <p className="text-muted">{c.mB}</p>
+                </Modal>
+                <Confirm open={confirm} title={c.cT} text={c.cX} confirmLabel={c.del} onCancel={() => setConfirm(false)} onConfirm={() => { setConfirm(false); toast(c.toastUndo, 'info'); }} />
+                <Drawer open={drawer} title={c.mT} onClose={() => setDrawer(false)} footer={<Button onClick={() => setDrawer(false)}>{c.save}</Button>}>
+                    <p className="text-sm text-muted">{c.mB}</p>
+                </Drawer>
+            </Section>
 
             <Section title={c.tables}>
                 <TableDemo c={c} lang={lang} />
