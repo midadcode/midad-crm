@@ -15,8 +15,10 @@ type Contact struct {
 	LeadSource *string   `json:"lead_source"`
 	Status     string    `json:"status" db:",default"`
 	Notes      *string   `json:"notes"`
+	OwnerID    *int64    `json:"owner_id"`
 	CreatedAt  time.Time `json:"created_at"`
 	UpdatedAt  time.Time `json:"updated_at"`
 
 	Company *Company `json:"company,omitzero" model:"belongs_to"`
+	Owner   *User    `json:"owner,omitzero" model:"belongs_to"`
 }
