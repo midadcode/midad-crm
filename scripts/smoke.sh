@@ -49,4 +49,8 @@ expect "invalid contact"        422 -H "$AUTH" -H 'Content-Type: application/jso
 expect "create deal"            201 -H "$AUTH" -H 'Content-Type: application/json' -d '{"title":"Smoke deal","amount_cents":100000}' "$BASE/deals"
 expect "move deal to Won"       200 -X PUT -H "$AUTH" -H 'Content-Type: application/json' -d '{"pipeline_stage_id":5}' "$BASE/deals/3/stage"
 expect "log activity"           201 -H "$AUTH" -H 'Content-Type: application/json' -d '{"kind":"note","subject":"Smoke","deal_id":3}' "$BASE/activities"
+expect "list users"             200 -H "$AUTH" "$BASE/users"
+expect "tasks feed"             200 -H "$AUTH" "$BASE/tasks"
+expect "tasks due=overdue"      200 -H "$AUTH" "$BASE/tasks?due=overdue"
+expect "filter by owner"        200 -H "$AUTH" "$BASE/companies?owner_id=1"
 echo "smoke test passed"

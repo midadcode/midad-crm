@@ -11,7 +11,8 @@ import (
 )
 
 type Filters struct {
-	Q string `json:"q"`
+	Q       string `json:"q"`
+	OwnerID int64  `json:"owner_id"`
 }
 
 type StoreCompany struct {
@@ -23,6 +24,7 @@ type StoreCompany struct {
 	City      *string `json:"city"`
 	Country   *string `json:"country"`
 	Notes     *string `json:"notes"`
+	OwnerID   *int64  `json:"owner_id"`
 }
 
 func (f *StoreCompany) Rules() validation.Rules {
@@ -35,6 +37,7 @@ func (f *StoreCompany) Rules() validation.Rules {
 		rule.Field(&f.City, rule.Max(120)),
 		rule.Field(&f.Country, rule.Max(120)),
 		rule.Field(&f.Notes, rule.Max(5000)),
+		rule.Field(&f.OwnerID, model.Exists[models.User]()),
 	)
 }
 
@@ -47,6 +50,7 @@ type UpdateCompany struct {
 	City      validation.Sometimes[*string] `json:"city"`
 	Country   validation.Sometimes[*string] `json:"country"`
 	Notes     validation.Sometimes[*string] `json:"notes"`
+	OwnerID   validation.Sometimes[*int64]  `json:"owner_id"`
 }
 
 func (f *UpdateCompany) Rules() validation.Rules {
@@ -59,6 +63,7 @@ func (f *UpdateCompany) Rules() validation.Rules {
 		rule.Field(&f.City, rule.Max(120)),
 		rule.Field(&f.Country, rule.Max(120)),
 		rule.Field(&f.Notes, rule.Max(5000)),
+		rule.Field(&f.OwnerID, model.Exists[models.User]()),
 	)
 }
 
@@ -71,6 +76,9 @@ func Index(r *web.Request) *web.Response {
 	query := model.Query[models.Company]().OrderBy("name").OrderBy("id")
 	if filters.Q != "" {
 		query = query.WhereLike("name", "%"+filters.Q+"%", false)
+	}
+	if filters.OwnerID != 0 {
+		query = query.WhereEq("owner_id", filters.OwnerID)
 	}
 
 	page, err := query.Paginate(r, r.Page(25))
@@ -87,7 +95,7 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	loaded, err := model.Query[models.Company]().With("contacts", "deals").Find(r, company.ID)
+	loaded, err := model.Query[models.Company]().With("contacts", "deals", "owner").Find(r, company.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -103,7 +111,7 @@ func Store(r *web.Request) *web.Response {
 
 	company := models.Company{
 		Name: form.Name, Domain: form.Domain, Industry: form.Industry, Employees: form.Employees,
-		Phone: form.Phone, City: form.City, Country: form.Country, Notes: form.Notes,
+		Phone: form.Phone, City: form.City, Country: form.Country, Notes: form.Notes, OwnerID: form.OwnerID,
 	}
 	if err := model.Create(r, &company); err != nil {
 		return web.Fail(err)
@@ -125,7 +133,7 @@ func Update(r *web.Request) *web.Response {
 
 	err = model.Update(r, &company, db.Values{
 		"name": form.Name, "domain": form.Domain, "industry": form.Industry, "employees": form.Employees,
-		"phone": form.Phone, "city": form.City, "country": form.Country, "notes": form.Notes,
+		"phone": form.Phone, "city": form.City, "country": form.Country, "notes": form.Notes, "owner_id": form.OwnerID,
 	})
 	if err != nil {
 		return web.Fail(err)

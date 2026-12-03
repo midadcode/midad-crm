@@ -18,6 +18,8 @@ import (
 	"app/handlers/pipeline"
 	"app/handlers/pipelinestages"
 	"app/handlers/summary"
+	"app/handlers/tasks"
+	"app/handlers/users"
 	access "app/middleware"
 )
 
@@ -32,6 +34,8 @@ func API(route *routing.Router, cfg *config.Config) {
 	read.Get("/summary", summary.Show)
 	read.Get("/pipeline", pipeline.Show)
 	read.Get("/pipeline-stages", pipelinestages.Index)
+	read.Get("/users", users.Index)
+	read.Get("/tasks", tasks.Index)
 
 	read.Resource("companies", routing.Resource{Index: companies.Index, Show: companies.Show})
 	write.Resource("companies", routing.Resource{Store: companies.Store, Update: companies.Update})
