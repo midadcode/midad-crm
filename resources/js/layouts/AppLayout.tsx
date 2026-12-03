@@ -3,6 +3,7 @@ import { LayoutGroup, MotionConfig, motion } from 'motion/react';
 import {
     Building2,
     CalendarCheck2,
+    ChevronsLeft,
     Contact as ContactIcon,
     Handshake,
     Kanban,
@@ -17,8 +18,8 @@ import {
     Sun,
     type LucideIcon,
 } from 'lucide-react';
-import { useEffect, type ReactNode } from 'react';
-import { Wordmark } from '@/components/Logo';
+import { useEffect, useState, type ReactNode } from 'react';
+import { PencilMark, Wordmark } from '@/components/Logo';
 import { CommandPalette } from '@/components/kit/CommandPalette';
 import { Avatar, cx } from '@/components/ui';
 import { useI18n, type TKey } from '@/lib/i18n';
@@ -69,6 +70,17 @@ function ThemeToggle({ className }: { className?: string }) {
     );
 }
 
+const SIDEBAR_KEY = 'midad.sidebar';
+
+function useCollapsed() {
+    const [collapsed, set] = useState(() => localStorage.getItem(SIDEBAR_KEY) === 'collapsed');
+    const toggle = () => {
+        set(!collapsed);
+        localStorage.setItem(SIDEBAR_KEY, collapsed ? 'expanded' : 'collapsed');
+    };
+    return { collapsed, toggle };
+}
+
 export default function AppLayout({ children }: { children: ReactNode }) {
     const { url, props } = usePage<Shared & Record<string, unknown>>();
     const { t } = useI18n();
@@ -78,6 +90,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         document.querySelector('nav [data-active]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
     }, [path]);
     const user = props.user;
+    const { collapsed, toggle: toggleSidebar } = useCollapsed();
 
     const signOut = () => router.post('/logout');
 
@@ -85,17 +98,32 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         <MotionConfig reducedMotion="user">
         <div className="paper-grid min-h-screen">
             {/* desktop sidebar */}
-            <aside className="fixed inset-y-0 start-0 z-40 hidden w-[248px] flex-col bg-graphite px-4 py-6 text-cream md:flex">
-                <Link href="/" className="focus-ring mb-9 ms-2 rounded-lg">
-                    <Wordmark light />
-                </Link>
+            <aside className={cx('fixed inset-y-0 start-0 z-40 hidden flex-col bg-graphite py-6 text-cream transition-[width] duration-300 ease-out md:flex', collapsed ? 'w-[76px] px-3' : 'w-[248px] px-4')}>
+                <div className={cx('mb-9 flex items-center', collapsed ? 'flex-col gap-4' : 'justify-between ps-2')}>
+                    <Link href="/" className="focus-ring rounded-lg" aria-label="مداد">
+                        {collapsed ? <PencilMark size={32} /> : <Wordmark light />}
+                    </Link>
+                    <button
+                        onClick={toggleSidebar}
+                        aria-label={t(collapsed ? 'nav.expand' : 'nav.collapse')}
+                        aria-expanded={!collapsed}
+                        className="focus-ring grid size-8 place-items-center rounded-lg text-faint transition hover:bg-white/10 hover:text-cream"
+                    >
+                        <ChevronsLeft size={16} className={cx('transition-transform duration-300 rtl:-scale-x-100', collapsed && 'rotate-180')} />
+                    </button>
+                </div>
                 <button
                     onClick={openPalette}
-                    className="focus-ring mb-4 flex h-10 items-center gap-2.5 rounded-xl bg-white/[0.07] px-3.5 text-[13px] text-faint transition hover:bg-white/[0.12] hover:text-cream"
+                    aria-label={t('cmd.open')}
+                    className={cx('focus-ring mb-4 flex h-10 items-center rounded-xl bg-white/[0.07] text-[13px] text-faint transition hover:bg-white/[0.12] hover:text-cream', collapsed ? 'justify-center' : 'gap-2.5 px-3.5')}
                 >
                     <Search size={15} />
-                    <span className="flex-1 text-start">{t('cmd.open')}</span>
-                    <kbd className="rounded border border-white/15 px-1.5 text-[10px]" dir="ltr">Ctrl K</kbd>
+                    {!collapsed && (
+                        <>
+                            <span className="flex-1 text-start">{t('cmd.open')}</span>
+                            <kbd className="rounded border border-white/15 px-1.5 text-[10px]" dir="ltr">Ctrl K</kbd>
+                        </>
+                    )}
                 </button>
                 <LayoutGroup id="nav">
                     <nav className="flex flex-1 flex-col gap-1">
@@ -106,8 +134,11 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                     key={href}
                                     href={href}
                                     prefetch="hover"
+                                    title={collapsed ? t(key) : undefined}
+                                    aria-label={t(key)}
                                     className={cx(
-                                        'focus-ring relative flex h-11 items-center gap-3 rounded-xl px-3.5 text-[14px] font-medium transition-colors',
+                                        'focus-ring relative flex h-11 items-center rounded-xl text-[14px] font-medium transition-colors',
+                                        collapsed ? 'justify-center' : 'gap-3 px-3.5',
                                         active ? 'text-night' : 'text-faint hover:bg-white/[0.06] hover:text-cream',
                                     )}
                                 >
@@ -119,7 +150,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                         />
                                     )}
                                     <Icon size={18} className="relative" strokeWidth={active ? 2.2 : 1.8} />
-                                    <span className="relative">{t(key)}</span>
+                                    {!collapsed && <span className="relative">{t(key)}</span>}
                                 </Link>
                             );
                         })}
@@ -127,27 +158,30 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 </LayoutGroup>
                 <div className="mt-6 border-t border-white/10 pt-4">
                     {user && (
-                        <div className="mb-3 flex items-center gap-3 px-1">
+                        <div className={cx('mb-3 flex items-center gap-3', collapsed ? 'justify-center' : 'px-1')} title={collapsed ? user.name : undefined}>
                             <Avatar name={user.name} size={36} />
-                            <div className="min-w-0">
-                                <p className="truncate text-[13px] font-medium">{user.name}</p>
-                                <p className="truncate text-xs text-faint" dir="ltr">
-                                    {user.email}
-                                </p>
-                            </div>
+                            {!collapsed && (
+                                <div className="min-w-0">
+                                    <p className="truncate text-[13px] font-medium">{user.name}</p>
+                                    <p className="truncate text-xs text-faint" dir="ltr">
+                                        {user.email}
+                                    </p>
+                                </div>
+                            )}
                         </div>
                     )}
-                    <div className="flex items-center justify-between">
+                    <div className={cx('flex items-center', collapsed ? 'flex-col gap-1' : 'justify-between')}>
                         <button
                             onClick={signOut}
+                            aria-label={t('nav.signOut')}
                             className="focus-ring flex h-9 items-center gap-2 whitespace-nowrap rounded-lg px-2 text-[13px] text-faint transition hover:bg-white/10 hover:text-cream"
                         >
                             <LogOut size={15} className="rtl:-scale-x-100" />
-                            {t('nav.signOut')}
+                            {!collapsed && t('nav.signOut')}
                         </button>
-                        <div className="flex items-center">
+                        <div className={cx('flex items-center', collapsed && 'flex-col')}>
                             <ThemeToggle className="text-faint hover:text-cream" />
-                            <LanguageToggle className="text-faint hover:text-cream" />
+                            {!collapsed && <LanguageToggle className="text-faint hover:text-cream" />}
                         </div>
                     </div>
                 </div>
@@ -178,7 +212,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 </div>
             </header>
 
-            <main className="px-4 pb-28 pt-6 md:ps-[248px] md:pb-16 md:pt-0">
+            <main className={cx('px-4 pb-28 pt-6 transition-[padding] duration-300 md:pb-16 md:pt-0', collapsed ? 'md:ps-[76px]' : 'md:ps-[248px]')}>
                 <div className="mx-auto max-w-[1180px] md:px-10 md:pt-12">
                     <motion.div key={url.split('?')[0]} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}>
                         {children}
