@@ -16,6 +16,13 @@ import (
 	"app/models"
 )
 
+const (
+	// maxUploadBytes caps one import file at 5 MB.
+	maxUploadBytes = 5 << 20
+	// maxImportRows caps one import at 10,000 data rows.
+	maxImportRows = 10000
+)
+
 type rowError struct {
 	Row     int    `json:"row"`
 	Message string `json:"message"`
@@ -44,6 +51,12 @@ func upload(r *web.Request) (io.ReadCloser, *web.Response) {
 	}
 	if form.File == nil {
 		return nil, web.Invalid("file", "Choose a CSV file to import.")
+	}
+	if form.File.Size > maxUploadBytes {
+		return nil, web.Invalid("file", "The CSV file is too large: imports are limited to 5 MB.")
+	}
+	if !strings.HasSuffix(strings.ToLower(form.File.Name), ".csv") {
+		return nil, web.Invalid("file", "The import needs a .csv file.")
 	}
 
 	file, err := form.File.Open()
@@ -85,6 +98,21 @@ func optional(text string) *string {
 	return &text
 }
 
+// safeCell stops spreadsheet formula injection: a cell that starts with =,
+// +, -, @, a tab or a carriage return would run as a formula when the export
+// is opened in Excel, so it is prefixed with an apostrophe.
+func safeCell(value string) string {
+	if value == "" {
+		return value
+	}
+	switch value[0] {
+	case '=', '+', '-', '@', '\t', '\r':
+		return "'" + value
+	}
+
+	return value
+}
+
 func userByEmail(r *web.Request, email string) (*models.User, error) {
 	user, err := model.Query[models.User]().WhereEq("email", email).First(r)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -121,12 +149,12 @@ func ExportContacts(r *web.Request) *web.Response {
 	_ = out.Write(contactColumns)
 	for _, c := range contacts {
 		row := []string{
-			c.FirstName, c.LastName, c.Email,
-			deref(c.Phone), deref(c.JobTitle), deref(c.LeadSource),
-			c.Status, "", deref(c.Notes), "",
+			safeCell(c.FirstName), safeCell(c.LastName), safeCell(c.Email),
+			safeCell(deref(c.Phone)), safeCell(deref(c.JobTitle)), safeCell(deref(c.LeadSource)),
+			safeCell(c.Status), "", safeCell(deref(c.Notes)), "",
 		}
 		if c.Company != nil {
-			row[7] = c.Company.Name
+			row[7] = safeCell(c.Company.Name)
 		}
 		if c.Owner != nil {
 			row[9] = c.Owner.Email
@@ -159,6 +187,10 @@ func ImportContacts(r *web.Request) *web.Response {
 		if err != nil {
 			rep.fail(line+1, "Unreadable row.")
 			continue
+		}
+		if line > maxImportRows {
+			rep.fail(line, "The import stopped after 10,000 rows. Split the file and import the rest.")
+			break
 		}
 
 		first, last, email := field(header, row, "first_name"), field(header, row, "last_name"), field(header, row, "email")
@@ -271,8 +303,8 @@ func ExportCompanies(r *web.Request) *web.Response {
 	_ = out.Write(companyColumns)
 	for _, c := range companies {
 		row := []string{
-			c.Name, deref(c.Domain), deref(c.Industry), "",
-			deref(c.Phone), deref(c.City), deref(c.Country), deref(c.Notes), "",
+			safeCell(c.Name), safeCell(deref(c.Domain)), safeCell(deref(c.Industry)), "",
+			safeCell(deref(c.Phone)), safeCell(deref(c.City)), safeCell(deref(c.Country)), safeCell(deref(c.Notes)), "",
 		}
 		if c.Employees != nil {
 			row[3] = strconv.FormatInt(*c.Employees, 10)
@@ -308,6 +340,10 @@ func ImportCompanies(r *web.Request) *web.Response {
 		if err != nil {
 			rep.fail(line+1, "Unreadable row.")
 			continue
+		}
+		if line > maxImportRows {
+			rep.fail(line, "The import stopped after 10,000 rows. Split the file and import the rest.")
+			break
 		}
 
 		name := field(header, row, "name")
