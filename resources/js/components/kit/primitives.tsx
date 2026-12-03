@@ -8,7 +8,7 @@ import {
     type ReactNode,
 } from 'react';
 import { AlertTriangle, Check, CircleAlert, Info, Loader2, X } from 'lucide-react';
-import { cx } from '@/components/ui';
+import { CountUp, cx } from '@/components/ui';
 
 /* ---------- IconButton ---------- */
 
@@ -69,12 +69,15 @@ export function StatusPill({ tone = 'neutral', children }: { tone?: keyof typeof
 export function Stat({
     label,
     value,
+    format,
     hint,
     delta,
     icon,
 }: {
     label: string;
     value: ReactNode;
+    /** Formats a numeric `value` while it counts up. */
+    format?: (n: number) => string;
     hint?: string;
     delta?: { value: string; up: boolean };
     icon?: ReactNode;
@@ -86,7 +89,7 @@ export function Stat({
                 {icon && <span className="text-faint">{icon}</span>}
             </div>
             <p className="mt-3 font-display text-[34px] leading-none tracking-tight tabular-nums [html[lang=ar]_&]:font-sans [html[lang=ar]_&]:text-[28px] [html[lang=ar]_&]:font-semibold">
-                {value}
+                {typeof value === 'number' ? <CountUp value={value} format={format ?? ((n) => String(Math.round(n)))} /> : value}
             </p>
             {(hint || delta) && (
                 <p className="mt-3 flex items-center gap-2 text-xs text-muted">

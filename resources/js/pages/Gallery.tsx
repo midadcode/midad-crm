@@ -9,10 +9,15 @@ import { products } from '@/resources/products';
 import {
     Avatar, Badge, Banner, Button, Card, Checkbox, Disclosure, EmptyState, ErrorState, Field, FormSection, IconButton,
     Confirm, FilterBar, Menu, Modal, MoneyInput, MultiSelect, SelectInput, TextArea, TextInput,
-    PageHeader, Progress, RadioGroup, Skeleton, Spinner, Stat, StatusPill, Switch, Tabs, Tooltip,
+    PageHeader, Progress, Breadcrumbs, Stepper, Rating, AvatarGroup, DatePicker, TimePicker, FileUpload, ColorPicker, BarChart, Sparkline, palette, RadioGroup, Skeleton, Spinner, Stat, StatusPill, Switch, Tabs, Tooltip,
 } from '@/components/kit';
 import { useI18n } from '@/lib/i18n';
 import { withLayout } from '@/layouts/AppLayout';
+
+const x = {
+    en: { sec: 'Dates, files and navigation', crumbs: ['Home', 'Customers', 'Nile Logistics'], steps: ['Details', 'Items', 'Review', 'Send'], date: 'Due date', datePh: 'Pick a date', time: 'Reminder time', up: 'Drop files here or click to browse', upH: 'PDF, PNG or XLSX up to 5 MB', rating: 'Account health', color: 'Pipeline colour', charts: 'Charts', months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'], team: 'Account team' },
+    ar: { sec: 'التواريخ والملفات والتنقل', crumbs: ['الرئيسية', 'العملاء', 'النيل للوجستيات'], steps: ['البيانات', 'البنود', 'المراجعة', 'الإرسال'], date: 'تاريخ الاستحقاق', datePh: 'اختر تاريخاً', time: 'وقت التذكير', up: 'اسحب الملفات هنا أو اضغط للاختيار', upH: 'PDF أو PNG أو XLSX حتى ٥ ميجا', rating: 'صحة الحساب', color: 'لون المسار', charts: 'الرسوم البيانية', months: ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو'], team: 'فريق الحساب' },
+};
 
 const copy = {
     en: {
@@ -138,6 +143,13 @@ export default function Gallery() {
     const [check, setCheck] = useState(true);
     const [plan, setPlan] = useState<'monthly' | 'yearly'>('yearly');
     const [banner, setBanner] = useState(true);
+    const xc = x[lang];
+    const [date, setDate] = useState<Date | null>(null);
+    const [time, setTime] = useState('09:30');
+    const [files, setFiles] = useState<File[]>([]);
+    const [rate, setRate] = useState(4);
+    const [color, setColor] = useState(palette[2]);
+    const [step, setStep] = useState(1);
     const toast = useToast();
     const [modal, setModal] = useState(false);
     const [confirm, setConfirm] = useState(false);
@@ -273,6 +285,32 @@ export default function Gallery() {
                     </Card>
                     <Card className="p-5">
                         <RadioGroup label={c.plan} value={plan} onChange={setPlan} options={[{ value: 'monthly', label: c.monthly, hint: c.monthlyH }, { value: 'yearly', label: c.yearly, hint: c.yearlyH }]} />
+                    </Card>
+                </div>
+            </Section>
+
+            <Section title={xc.sec}>
+                <div className="grid gap-4 lg:grid-cols-2">
+                    <Card className="grid content-start gap-5 p-5">
+                        <Breadcrumbs items={[{ label: xc.crumbs[0], href: '/' }, { label: xc.crumbs[1], href: '/companies' }, { label: xc.crumbs[2] }]} />
+                        <Stepper steps={xc.steps} current={step} onStep={setStep} />
+                        <div className="grid grid-cols-2 gap-3">
+                            <Field label={xc.date}><DatePicker label={xc.date} placeholder={xc.datePh} value={date} onChange={setDate} /></Field>
+                            <Field label={xc.time}><TimePicker label={xc.time} value={time} onChange={setTime} /></Field>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-4">
+                            <div><p className="mb-1.5 text-[13px] text-muted">{xc.rating}</p><Rating label={xc.rating} value={rate} onChange={setRate} /></div>
+                            <div><p className="mb-1.5 text-[13px] text-muted">{xc.team}</p><AvatarGroup names={names[lang].slice(0, 6)} max={4} /></div>
+                        </div>
+                        <div><p className="mb-2 text-[13px] text-muted">{xc.color}</p><ColorPicker label={xc.color} value={color} onChange={setColor} /></div>
+                    </Card>
+                    <Card className="grid content-start gap-5 p-5">
+                        <FileUpload files={files} onChange={setFiles} title={xc.up} hint={xc.upH} maxBytes={5_000_000} />
+                        <div>
+                            <p className="mb-3 text-[13px] text-muted">{xc.charts}</p>
+                            <BarChart data={xc.months.map((label, i) => ({ label, value: [32, 48, 41, 66, 58, 82][i] }))} format={(n) => number(n)} />
+                            <div className="mt-4" style={{ color }}><Sparkline data={[4, 7, 5, 9, 8, 12, 11, 15]} width={160} /></div>
+                        </div>
                     </Card>
                 </div>
             </Section>

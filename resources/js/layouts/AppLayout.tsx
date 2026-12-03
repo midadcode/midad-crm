@@ -1,5 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { LayoutGroup, motion } from 'motion/react';
+import { LayoutGroup, MotionConfig, motion } from 'motion/react';
 import {
     Building2,
     CalendarCheck2,
@@ -67,6 +67,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     const signOut = () => router.post('/logout');
 
     return (
+        <MotionConfig reducedMotion="user">
         <div className="paper-grid min-h-screen">
             {/* desktop sidebar */}
             <aside className="fixed inset-y-0 start-0 z-40 hidden w-[248px] flex-col bg-graphite px-4 py-6 text-paper md:flex">
@@ -159,7 +160,11 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             </header>
 
             <main className="px-4 pb-28 pt-6 md:ps-[248px] md:pb-16 md:pt-0">
-                <div className="mx-auto max-w-[1180px] md:px-10 md:pt-12">{children}</div>
+                <div className="mx-auto max-w-[1180px] md:px-10 md:pt-12">
+                    <motion.div key={url.split('?')[0]} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}>
+                        {children}
+                    </motion.div>
+                </div>
             </main>
 
             <CommandPalette pages={items.map(({ href, key, icon: Icon }) => ({ href, label: t(key), icon: <Icon size={16} /> }))} />
@@ -195,6 +200,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 </LayoutGroup>
             </nav>
         </div>
+        </MotionConfig>
     );
 }
 

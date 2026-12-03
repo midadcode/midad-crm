@@ -229,11 +229,14 @@ export function DataTable<T extends { id: number }>({
                                 ))}
                             </tr>
                         ))}
+                    <AnimatePresence initial>
                     {rows.map((row, r) => (
                         <motion.tr
                             key={row.id}
+                            layout="position"
                             initial={{ opacity: 0, y: 8 }}
                             animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, x: -16, transition: { duration: 0.18 } }}
                             transition={{ delay: Math.min(r, 10) * 0.025, duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
                             className={cx(
                                 'group relative border-b border-line last:border-0 hover:bg-pencil/[0.09]',
@@ -262,6 +265,7 @@ export function DataTable<T extends { id: number }>({
                             ))}
                         </motion.tr>
                     ))}
+                    </AnimatePresence>
                 </tbody>
             </table>
 
@@ -274,13 +278,16 @@ export function DataTable<T extends { id: number }>({
                             <Skeleton className="h-3 w-3/4" />
                         </li>
                     ))}
+                <AnimatePresence initial>
                 {rows.map((row, r) => {
                     const title = first?.cell(row);
                     return (
                         <motion.li
                             key={row.id}
+                            layout="position"
                             initial={{ opacity: 0, y: 8 }}
                             animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, x: -16, transition: { duration: 0.18 } }}
                             transition={{ delay: Math.min(r, 8) * 0.03, duration: 0.3 }}
                             className={cx('relative p-4', ids.includes(row.id) && 'bg-pencil/[0.14]')}
                         >
@@ -322,6 +329,7 @@ export function DataTable<T extends { id: number }>({
                         </motion.li>
                     );
                 })}
+                </AnimatePresence>
             </ul>
 
             {page && rows.length === 0 && <EmptyState title={emptyTitle ?? emptyText} text={emptyTitle ? emptyText : undefined} action={emptyAction} />}
