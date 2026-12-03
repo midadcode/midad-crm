@@ -1,0 +1,178 @@
+package contacts
+
+import (
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"app/models"
+)
+
+type Filters struct {
+	Q         string `json:"q"`
+	Status    string `json:"status"`
+	CompanyID int64  `json:"company_id"`
+}
+
+type StoreContact struct {
+	CompanyID  *int64  `json:"company_id"`
+	FirstName  string  `json:"first_name"`
+	LastName   string  `json:"last_name"`
+	Email      string  `json:"email"`
+	Phone      *string `json:"phone"`
+	JobTitle   *string `json:"job_title"`
+	LeadSource *string `json:"lead_source"`
+	Status     string  `json:"status"`
+	Notes      *string `json:"notes"`
+}
+
+func (f *StoreContact) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.CompanyID, model.Exists[models.Company]()),
+		rule.Field(&f.FirstName, rule.Required, rule.Max(120)),
+		rule.Field(&f.LastName, rule.Required, rule.Max(120)),
+		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(255), model.Unique[models.Contact]()),
+		rule.Field(&f.Phone, rule.Max(40)),
+		rule.Field(&f.JobTitle, rule.Max(120)),
+		rule.Field(&f.LeadSource, rule.Max(120)),
+		rule.Field(&f.Status, rule.In(models.ContactStatuses...)),
+		rule.Field(&f.Notes, rule.Max(5000)),
+	)
+}
+
+type UpdateContact struct {
+	CompanyID  validation.Sometimes[*int64]  `json:"company_id"`
+	FirstName  validation.Sometimes[string]  `json:"first_name"`
+	LastName   validation.Sometimes[string]  `json:"last_name"`
+	Email      validation.Sometimes[string]  `json:"email"`
+	Phone      validation.Sometimes[*string] `json:"phone"`
+	JobTitle   validation.Sometimes[*string] `json:"job_title"`
+	LeadSource validation.Sometimes[*string] `json:"lead_source"`
+	Status     validation.Sometimes[string]  `json:"status"`
+	Notes      validation.Sometimes[*string] `json:"notes"`
+}
+
+func (f *UpdateContact) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.CompanyID, model.Exists[models.Company]()),
+		rule.Field(&f.FirstName, rule.Required, rule.Max(120)),
+		rule.Field(&f.LastName, rule.Required, rule.Max(120)),
+		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(255)),
+		rule.Field(&f.Phone, rule.Max(40)),
+		rule.Field(&f.JobTitle, rule.Max(120)),
+		rule.Field(&f.LeadSource, rule.Max(120)),
+		rule.Field(&f.Status, rule.Required, rule.In(models.ContactStatuses...)),
+		rule.Field(&f.Notes, rule.Max(5000)),
+	)
+}
+
+func Index(r *web.Request) *web.Response {
+	filters, err := r.Query[Filters]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	query := model.Query[models.Contact]().With("company").OrderBy("last_name").OrderBy("first_name").OrderBy("id")
+	if filters.Q != "" {
+		like := "%" + filters.Q + "%"
+		query = query.WhereGroup(func(q *model.Builder[models.Contact]) *model.Builder[models.Contact] {
+			return q.WhereLike("first_name", like, false).OrWhereLike("last_name", like, false).OrWhereLike("email", like, false)
+		})
+	}
+	if filters.Status != "" {
+		query = query.WhereEq("status", filters.Status)
+	}
+	if filters.CompanyID != 0 {
+		query = query.WhereEq("company_id", filters.CompanyID)
+	}
+
+	page, err := query.Paginate(r, r.Page(25))
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(page)
+}
+
+func Show(r *web.Request) *web.Response {
+	contact, err := model.FromRoute[models.Contact](r, "contact")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	loaded, err := model.Query[models.Contact]().With("company").Find(r, contact.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(map[string]any{"data": loaded})
+}
+
+func Store(r *web.Request) *web.Response {
+	form, err := r.Validate[StoreContact]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	status := form.Status
+	if status == "" {
+		status = "lead"
+	}
+
+	contact := models.Contact{
+		CompanyID: form.CompanyID, FirstName: form.FirstName, LastName: form.LastName, Email: form.Email,
+		Phone: form.Phone, JobTitle: form.JobTitle, LeadSource: form.LeadSource, Status: status, Notes: form.Notes,
+	}
+	if err := model.Create(r, &contact); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.Created(map[string]any{"data": contact})
+}
+
+func Update(r *web.Request) *web.Response {
+	contact, err := model.FromRoute[models.Contact](r, "contact")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	form, err := r.Validate[UpdateContact]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	if form.Email.Present && form.Email.Value != contact.Email {
+		taken, err := model.Query[models.Contact]().WhereEq("email", form.Email.Value).WhereNe("id", contact.ID).Exists(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if taken {
+			return web.Invalid("email", "The email has already been taken.")
+		}
+	}
+
+	err = model.Update(r, &contact, db.Values{
+		"company_id": form.CompanyID, "first_name": form.FirstName, "last_name": form.LastName, "email": form.Email,
+		"phone": form.Phone, "job_title": form.JobTitle, "lead_source": form.LeadSource, "status": form.Status, "notes": form.Notes,
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(map[string]any{"data": contact})
+}
+
+func Destroy(r *web.Request) *web.Response {
+	contact, err := model.FromRoute[models.Contact](r, "contact")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	if err := model.Delete(r, &contact); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.NoContent()
+}
