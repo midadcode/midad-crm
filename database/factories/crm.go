@@ -54,3 +54,29 @@ var Deal = factory.New(func(fake *factory.Faker) models.Deal {
 var Activity = factory.New(func(fake *factory.Faker) models.Activity {
 	return models.Activity{Kind: "note", Subject: fake.Sentence()}
 })
+
+var Product = factory.New(func(fake *factory.Faker) models.Product {
+	return models.Product{
+		Sku:        fake.Unique().Word(),
+		Name:       fake.Company() + " plan",
+		PriceCents: 250000,
+		Currency:   "EGP",
+		Active:     true,
+	}
+})
+
+var Quote = factory.New(func(fake *factory.Faker) models.Quote {
+	return models.Quote{
+		Number:   fake.Unique().Word(),
+		Status:   "draft",
+		Currency: "EGP",
+	}
+})
+
+var Invoice = factory.New(func(fake *factory.Faker) models.Invoice {
+	return models.Invoice{
+		Number:   fake.Unique().Word(),
+		Status:   "draft",
+		Currency: "EGP",
+	}
+})

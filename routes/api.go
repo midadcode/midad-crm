@@ -15,9 +15,12 @@ import (
 	"app/handlers/csvex"
 	"app/handlers/deals"
 	"app/handlers/dealstages"
+	"app/handlers/invoices"
 	"app/handlers/me"
 	"app/handlers/pipeline"
 	"app/handlers/pipelinestages"
+	"app/handlers/products"
+	"app/handlers/quotes"
 	"app/handlers/summary"
 	"app/handlers/tasks"
 	"app/handlers/users"
@@ -41,6 +44,25 @@ func API(route *routing.Router, cfg *config.Config) {
 	read.Get("/companies/export", csvex.ExportCompanies)
 	write.Post("/contacts/import", csvex.ImportContacts)
 	write.Post("/companies/import", csvex.ImportCompanies)
+
+	read.Resource("products", routing.Resource{Index: products.Index, Show: products.Show})
+	write.Resource("products", routing.Resource{Store: products.Store, Update: products.Update})
+	remove.Resource("products", routing.Resource{Destroy: products.Destroy})
+
+	read.Resource("quotes", routing.Resource{Index: quotes.Index, Show: quotes.Show})
+	write.Resource("quotes", routing.Resource{Store: quotes.Store, Update: quotes.Update})
+	remove.Resource("quotes", routing.Resource{Destroy: quotes.Destroy})
+	write.Post("/quotes/{quote}/send", quotes.Send)
+	write.Post("/quotes/{quote}/accept", quotes.Accept)
+	write.Post("/quotes/{quote}/decline", quotes.Decline)
+	write.Post("/quotes/{quote}/invoice", invoices.FromQuote)
+
+	read.Resource("invoices", routing.Resource{Index: invoices.Index, Show: invoices.Show})
+	write.Resource("invoices", routing.Resource{Store: invoices.Store, Update: invoices.Update})
+	remove.Resource("invoices", routing.Resource{Destroy: invoices.Destroy})
+	write.Post("/invoices/{invoice}/send", invoices.Send)
+	write.Post("/invoices/{invoice}/pay", invoices.Pay)
+	write.Post("/invoices/{invoice}/void", invoices.Void)
 
 	read.Resource("companies", routing.Resource{Index: companies.Index, Show: companies.Show})
 	write.Resource("companies", routing.Resource{Store: companies.Store, Update: companies.Update})

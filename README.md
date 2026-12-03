@@ -4,7 +4,7 @@
 
 A CRM for small teams, built with the official [Laravel for Go](https://laravel.com/go/docs/installation) framework. Contacts, companies, deals on a pipeline, and a timeline of activities.
 
-> **Status: slice 4 of the build. The JSON API is hardened (roles, token expiry, rate limiting) and covers ownership, a tasks feed, and CSV import/export.** Laravel for Go is in beta (pre-1.0), so the framework version is pinned in `go.mod` (`go.laravel.com v0.1.2`) and everything here is covered by tests. The animated web UI comes in the next slice.
+> **Status: slice 5 of the build. The JSON API is hardened (roles, token expiry, rate limiting) and covers ownership, a tasks feed, CSV import/export, and products, quotes, and invoices.** Laravel for Go is in beta (pre-1.0), so the framework version is pinned in `go.mod` (`go.laravel.com v0.1.2`) and everything here is covered by tests. The animated web UI comes in the next slice.
 
 ## What slice 1 includes
 
@@ -13,7 +13,7 @@ A CRM for small teams, built with the official [Laravel for Go](https://laravel.
 - Read-only reports for a dashboard: `/summary` (open value, weighted value, win rate, overdue activities) and `/pipeline` (a kanban-ready board).
 - Bearer-token authentication. Tokens are stored as SHA-256 hashes.
 - SQLite for development and tests. MySQL, MariaDB, and PostgreSQL work by changing the driver.
-- Seed data, a feature test for every endpoint (53 tests), a CI workflow, and a smoke script that runs the real server.
+- Seed data, a feature test for every endpoint (56 tests), a CI workflow, and a smoke script that runs the real server.
 
 ## Slice 2: hardening and roles
 
@@ -34,6 +34,13 @@ A CRM for small teams, built with the official [Laravel for Go](https://laravel.
 - `GET /contacts/export` and `GET /companies/export` download CSV files (every role).
 - `POST /contacts/import` and `POST /companies/import` take a multipart `file` field (admin or member). Contacts upsert by email, companies by name (case-insensitive). `company_name` links to an existing company and `owner_email` to an existing user; unknown ones skip the row.
 - The import answers with `created`, `updated`, `skipped`, and per-row `errors` (row number and reason), so a bad row never stops the file. Empty columns leave existing values alone on update.
+
+## Slice 5: products, quotes, and invoices
+
+- A product catalog: SKU (unique), name, price in cents, currency, active flag. Search with `?q=` (name or SKU), filter with `?active=true`.
+- Quotes with line items. Items come in the create/update body (`items: [{product_id?, description, quantity, unit_price_cents}]`); the total is computed on the server. Numbers are automatic (`Q-0001`). A quote moves `draft -> sent -> accepted|declined` with `POST /quotes/{id}/send|accept|decline`. Only a draft can be edited, and a quote needs at least one item before it is sent.
+- `POST /quotes/{id}/invoice` turns an accepted quote into a draft invoice with the same lines.
+- Invoices work like quotes, with `due_on` and `draft -> sent -> paid` (or `void`). Paying records `paid_at`. Numbers are automatic (`INV-0001`). Deleting a quote or invoice cascades its items.
 
 ## Quick start
 
@@ -88,6 +95,15 @@ Lists return a paginator (`data`, `current_page`, `last_page`, `total`, `next_pa
 | GET POST | `/deals` | `?q=`, `?status=open\|won\|lost`, `?stage_id=`, `?company_id=`, `?contact_id=`. New deals start in the first open stage |
 | GET PATCH DELETE | `/deals/{id}` | Show includes company, contact, stage, and the activity timeline |
 | PUT | `/deals/{id}/stage` | Body `{"pipeline_stage_id": 4}`. Closes the deal on Won or Lost and logs it |
+| GET POST | `/products` | `?q=` (name or SKU), `?active=true` |
+| GET PATCH DELETE | `/products/{id}` | |
+| GET POST | `/quotes` | `?status=`, `?company_id=`. Body takes `items`; total computed |
+| GET PATCH DELETE | `/quotes/{id}` | Show includes items, company, contact, deal. Only drafts can be edited |
+| POST | `/quotes/{id}/send` `.../accept` `.../decline` | Status transitions |
+| POST | `/quotes/{id}/invoice` | Accepted quote to a draft invoice with the same lines |
+| GET POST | `/invoices` | `?status=`, `?company_id=`. Body takes `items` |
+| GET PATCH DELETE | `/invoices/{id}` | Show includes items. Only drafts can be edited |
+| POST | `/invoices/{id}/send` `.../pay` `.../void` | `pay` records `paid_at` |
 | GET POST | `/activities` | `?kind=`, `?contact_id=`, `?company_id=`, `?deal_id=`, `?assigned_to_id=`, `?open=true`. Kinds: note, call, email, meeting, task. Needs a contact, company, or deal. `assigned_to_id` sets the assignee |
 | GET PATCH DELETE | `/activities/{id}` | |
 | POST DELETE | `/activities/{id}/completion` | Mark done, or reopen |
@@ -129,8 +145,9 @@ The next slice builds the web app on this API, with Inertia, React, and Tailwind
 2. API hardening: roles, token expiry and revocation, rate limiting (done).
 3. Tasks and ownership: record owners, activity assignees, tasks feed (done).
 4. CSV import and export (done).
-5. Web UI: dashboard, pipeline board, record pages, tasks page, login, Arabic and English.
-6. Email logging, reminders, products and quotes, invoices, and reports. Teams.
+5. Products, quotes, and invoices (done).
+6. Web UI: dashboard, pipeline board, record pages, tasks page, quotes and invoices, login, Arabic and English.
+7. Email logging, reminders, and reports. Teams.
 
 ## License
 
@@ -142,7 +159,7 @@ MIT. See [LICENSE](LICENSE).
 
 نظام CRM للفرق الصغيرة، مبني بإطار [Laravel for Go](https://laravel.com/go/docs/installation) الرسمي. جهات الاتصال، الشركات، الصفقات على خط مبيعات، وسجل زمني للأنشطة.
 
-> **الحالة: الشريحة الرابعة. واجهة JSON البرمجية اتقوّت (أدوار وانتهاء توكن وتحديد معدل) ودلوقتي فيها ملكية السجلات وقائمة المهام واستيراد وتصدير CSV.** إطار Laravel for Go لسه في مرحلة بيتا (قبل 1.0)، فنسخة الإطار مثبّتة في `go.mod` (`go.laravel.com v0.1.2`) وكل حاجة هنا مغطاة بالاختبارات. الواجهة المتحركة جاية في الشريحة التالية.
+> **الحالة: الشريحة الخامسة. واجهة JSON البرمجية اتقوّت (أدوار وانتهاء توكن وتحديد معدل) ودلوقتي فيها ملكية السجلات وقائمة المهام واستيراد وتصدير CSV والمنتجات وعروض الأسعار والفواتير.** إطار Laravel for Go لسه في مرحلة بيتا (قبل 1.0)، فنسخة الإطار مثبّتة في `go.mod` (`go.laravel.com v0.1.2`) وكل حاجة هنا مغطاة بالاختبارات. الواجهة المتحركة جاية في الشريحة التالية.
 
 ## إيه اللي في الشريحة الأولى
 
@@ -151,7 +168,7 @@ MIT. See [LICENSE](LICENSE).
 - تقارير للقراءة بس للوحة التحكم: `/summary` (قيمة الصفقات المفتوحة والمرجّحة ونسبة الفوز والأنشطة المتأخرة) و`/pipeline` (لوحة جاهزة للكانبان).
 - مصادقة بتوكن Bearer. التوكنات بتتخزن كـ SHA-256 hash.
 - SQLite للتطوير والاختبارات. وMySQL وMariaDB وPostgreSQL شغالين بتغيير الـ driver.
-- بيانات تجريبية، اختبار لكل endpoint (53 اختبار)، CI، وسكربت smoke بيشغّل السيرفر الحقيقي.
+- بيانات تجريبية، اختبار لكل endpoint (56 اختبار)، CI، وسكربت smoke بيشغّل السيرفر الحقيقي.
 
 ## الشريحة التانية: التقوية والأدوار
 
@@ -172,6 +189,13 @@ MIT. See [LICENSE](LICENSE).
 - `GET /contacts/export` و`GET /companies/export` بينزّلوا ملفات CSV (لكل الأدوار).
 - `POST /contacts/import` و`POST /companies/import` بياخدوا ملف في حقل `file` (للأدمن أو member بس). جهات الاتصال بتتحدّث أو تتنشأ حسب الإيميل، والشركات حسب الاسم (من غير حساسية لحالة الأحرف). عمود `company_name` بيربط بشركة موجودة و`owner_email` بمستخدم موجود؛ القيم غير المعروفة بتتخطّي الصف.
 - الاستيراد بيرجع `created` و`updated` و`skipped` و`errors` لكل صف (رقم الصف والسبب)، فصف غلط واحد مش بيوقّف الملف. والأعمدة الفاضية مش بتمسح القيم الموجودة عند التحديث.
+
+## الشريحة الخامسة: المنتجات وعروض الأسعار والفواتير
+
+- كتالوج منتجات: SKU (فريد)، اسم، سعر بأصغر وحدة، عملة، وحالة تفعيل. بحث بـ `?q=` (الاسم أو SKU) وفلترة بـ `?active=true`.
+- عروض أسعار ببنود. البنود بتتبعت في جسم الإنشاء أو التعديل (`items: [{product_id?, description, quantity, unit_price_cents}]`) والإجمالي بيتحسب على السيرفر. الترقيم تلقائي (`Q-0001`). العرض بيتحرك `draft -> sent -> accepted|declined` بـ `POST /quotes/{id}/send|accept|decline`. مسودة بس اللي تتعدّل، والعرض محتاج بند واحد على الأقل قبل الإرسال.
+- `POST /quotes/{id}/invoice` بيحوّل العرض المقبول لفاتورة مسودة بنفس البنود.
+- الفواتير زي عروض الأسعار، مع `due_on` و`draft -> sent -> paid` (أو `void`). الدفع بيسجّل `paid_at`. الترقيم تلقائي (`INV-0001`). حذف عرض السعر أو الفاتورة بيحذف بنودها معاها.
 
 ## تشغيل سريع
 
