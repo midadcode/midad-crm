@@ -56,7 +56,7 @@ function RecordDemo({ lang }: { lang: 'en' | 'ar' }) {
 
 const z = {
     en: { sec: 'Forms, stage 9', phone: 'Mobile number', phoneP: '100 123 4567', qty: 'Quantity', disc: 'Discount', otp: 'Verification code', pass: 'New password', passP: 'At least 8 characters', lv: ['', 'Weak', 'Fair', 'Good', 'Strong'], range: 'Reporting period', rangeP: 'Select a range', wiz: 'Wizard steps', steps: ['Customer', 'Items', 'Review'], next: 'Next', back: 'Back', done: 'Done' },
-    ar: { sec: 'النماذج، المرحلة ٩', phone: 'رقم الموبايل', phoneP: '100 123 4567', qty: 'الكمية', disc: 'الخصم', otp: 'رمز التحقق', pass: 'كلمة مرور جديدة', passP: '٨ أحرف على الأقل', lv: ['', 'ضعيفة', 'متوسطة', 'جيدة', 'قوية'], range: 'فترة التقرير', rangeP: 'اختر فترة', wiz: 'خطوات المعالج', steps: ['العميل', 'البنود', 'المراجعة'], next: 'التالي', back: 'السابق', done: 'تم' },
+    ar: { sec: 'النماذج، المرحلة ٩', phone: 'رقم الهاتف', phoneP: '100 123 4567', qty: 'الكمية', disc: 'الخصم', otp: 'رمز التحقق', pass: 'كلمة مرور جديدة', passP: '٨ أحرف على الأقل', lv: ['', 'ضعيفة', 'متوسطة', 'جيدة', 'قوية'], range: 'فترة التقرير', rangeP: 'اختر فترة', wiz: 'خطوات المعالج', steps: ['العميل', 'البنود', 'المراجعة'], next: 'التالي', back: 'السابق', done: 'تم' },
 };
 
 function StageNine({ lang }: { lang: 'en' | 'ar' }) {
