@@ -261,6 +261,18 @@ const en = {
     'common.list': 'List',
     'common.board': 'Board',
     'common.moveTo': 'Move to',
+    'nav.reports': 'Reports',
+    'reports.title': 'Sales report',
+    'reports.subtitle': 'Deals closed in a period, with totals and export.',
+    'reports.range': 'Closed between',
+    'reports.pick': 'Pick a date range',
+    'reports.won': 'Won value',
+    'reports.wonCount': 'deals won',
+    'reports.lost': 'Lost deals',
+    'reports.avg': 'Average deal',
+    'reports.empty': 'No deals closed in this period.',
+    'reports.closedOn': 'Closed',
+    'reports.export': 'Export CSV',
     'notif.title': 'Notifications',
     'notif.empty': 'You are all caught up.',
     'nav.collapse': 'Collapse sidebar',
@@ -561,6 +573,18 @@ const ar: Record<Key, string> = {
     'common.list': 'قائمة',
     'common.board': 'لوحة',
     'common.moveTo': 'انقل إلى',
+    'nav.reports': 'التقارير',
+    'reports.title': 'تقرير المبيعات',
+    'reports.subtitle': 'الصفقات المقفولة في فترة، مع الإجماليات والتصدير.',
+    'reports.range': 'اتقفلت بين',
+    'reports.pick': 'اختر فترة',
+    'reports.won': 'قيمة المكسوب',
+    'reports.wonCount': 'صفقة مكسوبة',
+    'reports.lost': 'صفقات خسرانة',
+    'reports.avg': 'متوسط الصفقة',
+    'reports.empty': 'مفيش صفقات اتقفلت في الفترة دي.',
+    'reports.closedOn': 'تاريخ القفل',
+    'reports.export': 'تصدير CSV',
     'notif.title': 'الإشعارات',
     'notif.empty': 'مفيش حاجة متأخرة، كله تمام.',
     'nav.collapse': 'تصغير القائمة',
@@ -620,6 +644,8 @@ type I18n = {
     number: (value: number) => string;
     money: (cents: number, currency?: string) => string;
     compactMoney: (cents: number, currency?: string) => string;
+    /** BCP 47 locale for Intl, with Latin digits in Arabic. */
+    locale: string;
     date: (value: string | null | undefined, withTime?: boolean) => string;
     relative: (value: string | null | undefined) => string;
 };
@@ -674,6 +700,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
         return {
             lang,
+            locale,
             dir: lang === 'ar' ? 'rtl' : 'ltr',
             t: (key) => dictionaries[lang][key] ?? en[key],
             stage: (name) => (lang === 'ar' ? (stageNames[name] ?? name) : name),

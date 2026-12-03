@@ -88,7 +88,7 @@ export function Stat({
                 <p className="text-[13px] text-muted">{label}</p>
                 {icon && <span className="text-faint">{icon}</span>}
             </div>
-            <p className="mt-3 font-display text-[34px] leading-none tracking-tight tabular-nums [html[lang=ar]_&]:font-sans [html[lang=ar]_&]:text-[28px] [html[lang=ar]_&]:font-semibold">
+            <p className="mt-3 font-display text-[34px] leading-none tracking-tight tabular-nums whitespace-nowrap [html[lang=ar]_&]:font-sans [html[lang=ar]_&]:text-[22px] [html[lang=ar]_&]:font-semibold md:[html[lang=ar]_&]:text-[28px]">
                 {typeof value === 'number' ? <CountUp value={value} format={format ?? ((n) => String(Math.round(n)))} /> : value}
             </p>
             {(hint || delta) && (
