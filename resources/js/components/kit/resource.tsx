@@ -7,14 +7,16 @@ import { Drawer } from '@/components/Drawer';
 import { EntityForm, type FieldSpec } from '@/components/EntityForm';
 import { BackLink } from '@/components/RecordBits';
 import { useToast } from '@/components/Toast';
-import { OwnerFilter } from '@/components/UserSelect';
+import { OwnerFilter, UserSelect } from '@/components/UserSelect';
 import { Button, PageHeader, Skeleton } from '@/components/ui';
 import { api, qs, useApi, useDebounced, type Paginator } from '@/lib/api';
 import { useI18n, type TKey } from '@/lib/i18n';
 import { withLayout } from '@/layouts/AppLayout';
 import { Confirm } from './overlays';
-import { FilterBar, Menu, type ActiveFilter } from './navigation';
+import { FilterBar, Menu, Pagination, type ActiveFilter } from './navigation';
+import { KanbanBoard } from './advanced';
 import { SelectInput } from './fields';
+import { SavedViews, useSavedViews } from './views';
 
 type I18n = ReturnType<typeof useI18n>;
 
@@ -22,6 +24,12 @@ export type FilterSpec =
     | { kind: 'segmented'; param: string; options: Array<{ value: string; label: TKey }>; /** Query value for a choice; return null to omit it. */ query?: (v: string) => string | boolean | null }
     | { kind: 'select'; param: string; label: TKey; options: Array<{ value: string; label: TKey }> }
     | { kind: 'owner'; param: string };
+
+/** A field the selection can be changed on at once. The API takes it as a partial update on each record. */
+export type BulkSpec = { kind: 'select'; param: string; label: TKey; options: Array<{ value: string; label: TKey }> } | { kind: 'owner'; param: string };
+
+/** Board view: one column per value of a field. Moving a card updates that field. */
+export type BoardSpec<T> = { param: string; columns: Array<{ value: string; label: TKey; tone: string }>; value: (row: T) => string; card: (row: T, ui: I18n) => ReactNode };
 
 export type ResourceConfig<T extends { id: number }> = {
     /** Used for ids and CSV. */
@@ -44,6 +52,10 @@ export type ResourceConfig<T extends { id: number }> = {
     transformIn?: (record: Record<string, unknown>) => Record<string, string | number | null>;
     transformOut?: (values: Record<string, string | number | null>) => Record<string, unknown>;
     filters?: FilterSpec[];
+    /** Fields offered in the bar that appears when rows are selected. */
+    bulk?: BulkSpec[];
+    /** Adds a list/board switch to the toolbar. */
+    board?: BoardSpec<T>;
     /** Where a row click goes. Omit to open the edit drawer. */
     href?: (row: T) => string;
     csv?: 'contacts' | 'companies';
@@ -59,6 +71,8 @@ export type ResourceConfig<T extends { id: number }> = {
         aside?: (row: T, ui: I18n) => ReactNode;
     };
 };
+
+const bulkSelect = '!h-8 !w-auto rounded-lg !border-0 !bg-paper/15 px-3 text-sm !text-paper [&>option]:text-ink';
 
 const useRole = () => (usePage().props as { user?: { role?: string } }).user?.role;
 
@@ -78,7 +92,9 @@ export function ResourceList<T extends { id: number }>({ config, embedded }: { c
     const [removing, setRemoving] = useState<number[] | null>(null);
     const [selected, setSelected] = useState<number[]>([]);
     const [busy, setBusy] = useState(false);
+    const [view, setView] = useState<'list' | 'board'>('list');
     const debounced = useDebounced(q);
+    const views = useSavedViews(config.key);
 
     const params: Record<string, string | number | boolean | null> = { q: debounced, page: page > 1 ? page : null };
     for (const f of config.filters ?? []) {
@@ -86,6 +102,17 @@ export function ResourceList<T extends { id: number }>({ config, embedded }: { c
         params[f.param] = f.kind === 'segmented' && f.query ? f.query(v) : v;
     }
     const { data, loading, reload } = useApi<Paginator<T>>(`${config.endpoint}${qs(params)}`);
+
+    const bulkUpdate = async (ids: number[], param: string, value: string) => {
+        try {
+            await Promise.all(ids.map((id) => api('PUT', `${config.endpoint}/${id}`, { [param]: value })));
+            toast(ids.length > 1 ? `${number(ids.length)} ${t('common.updatedCount')}` : t('common.saved'));
+            setSelected([]);
+            void reload();
+        } catch {
+            toast(t('common.error'), 'bad');
+        }
+    };
 
     const setFilter = (param: string, v: string) => {
         setFilters((s) => ({ ...s, [param]: v }));
@@ -171,6 +198,17 @@ export function ResourceList<T extends { id: number }>({ config, embedded }: { c
                 onClear={() => setFilters({})}
                 trailing={embedded ? create : undefined}
             >
+                {(config.searchPlaceholder || config.filters) && (
+                    <SavedViews
+                        store={views}
+                        current={{ q, filters }}
+                        onApply={(v) => {
+                            setQ(v.q);
+                            setFilters(v.filters);
+                            setPage(1);
+                        }}
+                    />
+                )}
                 {(config.filters ?? []).map((f) =>
                     f.kind === 'segmented' ? (
                         <Segmented key={f.param} id={`${config.key}-${f.param}`} value={filters[f.param] ?? ''} onChange={(v) => setFilter(f.param, v)} options={f.options.map((o) => ({ value: o.value, label: t(o.label) }))} />
@@ -180,26 +218,71 @@ export function ResourceList<T extends { id: number }>({ config, embedded }: { c
                         <SelectInput key={f.param} aria-label={t(f.label)} className="!h-10 !w-auto" value={filters[f.param] ?? ''} onChange={(e) => setFilter(f.param, e.target.value)} options={[{ value: '', label: t(f.label) }, ...f.options.map((o) => ({ value: o.value, label: t(o.label) }))]} />
                     ),
                 )}
-            </FilterBar>
-            <DataTable
-                columns={columns}
-                page={data}
-                loading={loading}
-                href={config.href}
-                onRow={config.href || !canWrite || config.editable === false ? undefined : (row) => setEditing(row)}
-                onPage={setPage}
-                emptyText={t(config.emptyText ?? 'common.noRecords')}
-                emptyAction={create || undefined}
-                selectable={canDelete}
-                selected={selected}
-                onSelect={setSelected}
-                bulkActions={(ids) => (
-                    <Button size="sm" variant="soft" className="!bg-paper/15 !text-paper hover:!bg-paper/25" onClick={() => setRemoving(ids)}>
-                        <Trash2 size={14} />
-                        {t('common.deleteSelected')}
-                    </Button>
+            {config.board && (
+                    <Segmented
+                        id={`${config.key}-view`}
+                        value={view}
+                        onChange={setView}
+                        options={[
+                            { value: 'list', label: t('common.list') },
+                            { value: 'board', label: t('common.board') },
+                        ]}
+                    />
                 )}
-            />
+            </FilterBar>
+            {config.board && view === 'board' ? (
+                <>
+                    <KanbanBoard
+                        columns={config.board.columns.map((c) => ({ id: c.value, title: t(c.label), tone: c.tone }))}
+                        items={data?.data ?? []}
+                        columnOf={config.board.value}
+                        onMove={(row, to) => void bulkUpdate([row.id], config.board!.param, to)}
+                        renderCard={(row) => config.board!.card(row, ui)}
+                        moveLabel={t('common.moveTo')}
+                        emptyText={t('common.noRecords')}
+                    />
+                    {data && <Pagination page={data.current_page} last={data.last_page} total={data.total} onPage={setPage} />}
+                </>
+            ) : (
+                <DataTable
+                    columns={columns}
+                    page={data}
+                    loading={loading}
+                    href={config.href}
+                    onRow={config.href || !canWrite || config.editable === false ? undefined : (row) => setEditing(row)}
+                    onPage={setPage}
+                    emptyText={t(config.emptyText ?? 'common.noRecords')}
+                    emptyAction={create || undefined}
+                    selectable={canDelete || (canWrite && !!config.bulk?.length)}
+                    selected={selected}
+                    onSelect={setSelected}
+                    bulkActions={(ids) => (
+                        <>
+                            {canWrite &&
+                                config.bulk?.map((b) =>
+                                    b.kind === 'owner' ? (
+                                        <UserSelect key={b.param} value="" onChange={(v) => v && void bulkUpdate(ids, b.param, v)} empty={t('common.assignOwner')} label={t('common.assignOwner')} className={bulkSelect} />
+                                    ) : (
+                                        <select key={b.param} value="" aria-label={t(b.label)} onChange={(e) => e.target.value && void bulkUpdate(ids, b.param, e.target.value)} className={bulkSelect}>
+                                            <option value="">{t(b.label)}</option>
+                                            {b.options.map((o) => (
+                                                <option key={o.value} value={o.value}>
+                                                    {t(o.label)}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    ),
+                                )}
+                            {canDelete && (
+                                <Button size="sm" variant="soft" className="!bg-paper/15 !text-paper hover:!bg-paper/25" onClick={() => setRemoving(ids)}>
+                                    <Trash2 size={14} />
+                                    {t('common.deleteSelected')}
+                                </Button>
+                            )}
+                        </>
+                    )}
+                />
+            )}
             <Drawer open={editing !== null} title={editing === 'new' ? t(config.newLabel) : t(config.editLabel)} onClose={() => setEditing(null)} wide={config.wideForm}>
                 {editing !== null &&
                     (config.form ? (
