@@ -14,6 +14,7 @@ type Filters struct {
 	Q         string `json:"q"`
 	Status    string `json:"status"`
 	CompanyID int64  `json:"company_id"`
+	OwnerID   int64  `json:"owner_id"`
 }
 
 type StoreContact struct {
@@ -26,6 +27,7 @@ type StoreContact struct {
 	LeadSource *string `json:"lead_source"`
 	Status     string  `json:"status"`
 	Notes      *string `json:"notes"`
+	OwnerID    *int64  `json:"owner_id"`
 }
 
 func (f *StoreContact) Rules() validation.Rules {
@@ -39,6 +41,7 @@ func (f *StoreContact) Rules() validation.Rules {
 		rule.Field(&f.LeadSource, rule.Max(120)),
 		rule.Field(&f.Status, rule.In(models.ContactStatuses...)),
 		rule.Field(&f.Notes, rule.Max(5000)),
+		rule.Field(&f.OwnerID, model.Exists[models.User]()),
 	)
 }
 
@@ -52,6 +55,7 @@ type UpdateContact struct {
 	LeadSource validation.Sometimes[*string] `json:"lead_source"`
 	Status     validation.Sometimes[string]  `json:"status"`
 	Notes      validation.Sometimes[*string] `json:"notes"`
+	OwnerID    validation.Sometimes[*int64]  `json:"owner_id"`
 }
 
 func (f *UpdateContact) Rules() validation.Rules {
@@ -65,6 +69,7 @@ func (f *UpdateContact) Rules() validation.Rules {
 		rule.Field(&f.LeadSource, rule.Max(120)),
 		rule.Field(&f.Status, rule.Required, rule.In(models.ContactStatuses...)),
 		rule.Field(&f.Notes, rule.Max(5000)),
+		rule.Field(&f.OwnerID, model.Exists[models.User]()),
 	)
 }
 
@@ -87,6 +92,9 @@ func Index(r *web.Request) *web.Response {
 	if filters.CompanyID != 0 {
 		query = query.WhereEq("company_id", filters.CompanyID)
 	}
+	if filters.OwnerID != 0 {
+		query = query.WhereEq("owner_id", filters.OwnerID)
+	}
 
 	page, err := query.Paginate(r, r.Page(25))
 	if err != nil {
@@ -102,7 +110,7 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	loaded, err := model.Query[models.Contact]().With("company").Find(r, contact.ID)
+	loaded, err := model.Query[models.Contact]().With("company", "owner").Find(r, contact.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -124,6 +132,7 @@ func Store(r *web.Request) *web.Response {
 	contact := models.Contact{
 		CompanyID: form.CompanyID, FirstName: form.FirstName, LastName: form.LastName, Email: form.Email,
 		Phone: form.Phone, JobTitle: form.JobTitle, LeadSource: form.LeadSource, Status: status, Notes: form.Notes,
+		OwnerID: form.OwnerID,
 	}
 	if err := model.Create(r, &contact); err != nil {
 		return web.Fail(err)
@@ -156,6 +165,7 @@ func Update(r *web.Request) *web.Response {
 	err = model.Update(r, &contact, db.Values{
 		"company_id": form.CompanyID, "first_name": form.FirstName, "last_name": form.LastName, "email": form.Email,
 		"phone": form.Phone, "job_title": form.JobTitle, "lead_source": form.LeadSource, "status": form.Status, "notes": form.Notes,
+		"owner_id": form.OwnerID,
 	})
 	if err != nil {
 		return web.Fail(err)

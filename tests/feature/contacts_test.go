@@ -84,7 +84,7 @@ func TestAContactCanBeUpdatedAndKeepsItsOwnEmail(t *testing.T) {
 
 func TestDeletingACompanyKeepsItsContacts(t *testing.T) {
 	client := tests.New(t)
-	user := client.Create(factories.User)
+	user := client.Create(factories.User.State(withRole(models.RoleAdmin)))
 	company := client.Create(factories.Company)
 	contact := client.Create(factories.Contact.State(func(_ *factory.Faker, c *models.Contact) { c.CompanyID = &company.ID }))
 
@@ -95,7 +95,7 @@ func TestDeletingACompanyKeepsItsContacts(t *testing.T) {
 
 func TestAContactCanBeDeleted(t *testing.T) {
 	client := tests.New(t)
-	user := client.Create(factories.User)
+	user := client.Create(factories.User.State(withRole(models.RoleAdmin)))
 	contact := client.Create(factories.Contact)
 
 	client.ActingAs(&user).DeleteJSON("/api/v1/contacts/" + itoa(contact.ID)).AssertNoContent()

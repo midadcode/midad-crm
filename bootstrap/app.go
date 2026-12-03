@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/db/sqlite"
 	"go.laravel.com/inertia"
+	"go.laravel.com/middleware"
 	"go.laravel.com/web"
 
 	"app/commands"
@@ -31,6 +32,8 @@ func Options() laravel.Options {
 			Health:    "/up",
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			m.API.Append(middleware.ThrottlePerMinute(300))
+
 			m.Web.Append(auth.Session[models.User]{})
 
 			m.Web.Append(inertia.Middleware{
@@ -61,7 +64,7 @@ func share(r *web.Request) (inertia.Props, error) {
 		"user":   nil,
 	}
 	if user := models.CurrentUser(r); user != nil {
-		props["user"] = map[string]any{"id": user.ID, "name": user.Name, "email": user.Email}
+		props["user"] = map[string]any{"id": user.ID, "name": user.Name, "email": user.Email, "role": user.Role}
 	}
 
 	return props, nil

@@ -4,7 +4,7 @@
 
 A CRM for small teams, built with the official [Laravel for Go](https://laravel.com/go/docs/installation) framework. Contacts, companies, deals on a pipeline, and a timeline of activities.
 
-> **Status: slice 1 (JSON API) plus slice 2 (web UI).** Laravel for Go is in beta (pre-1.0), so the framework version is pinned in `go.mod` (`go.laravel.com v0.1.2`) and everything here is covered by tests. The web UI is in `resources/js`.
+> **Status: slice 1 (JSON API), slice 2 (hardening: roles, token expiry, rate limiting), slice 3 (ownership and tasks feed), plus the web UI.** Laravel for Go is in beta (pre-1.0), so the framework version is pinned in `go.mod` (`go.laravel.com v0.1.2`) and everything here is covered by tests. The web UI is in `resources/js`.
 
 ## What slice 1 includes
 
@@ -13,7 +13,21 @@ A CRM for small teams, built with the official [Laravel for Go](https://laravel.
 - Read-only reports for a dashboard: `/summary` (open value, weighted value, win rate, overdue activities) and `/pipeline` (a kanban-ready board).
 - Bearer-token authentication. Tokens are stored as SHA-256 hashes.
 - SQLite for development and tests. MySQL, MariaDB, and PostgreSQL work by changing the driver.
-- Seed data, a feature test for every endpoint (35 tests), a CI workflow, and a smoke script that runs the real server.
+- Seed data, a feature test for every endpoint (48 tests), a CI workflow, and a smoke script that runs the real server.
+
+## Slice 2: hardening and roles
+
+- Roles on every user: `admin` (full access), `member` (read and write, no deletes), `viewer` (read only). Writes and deletes return `403` without the right role. The seeded user `admin@midad.dev` is an admin.
+- Token expiry: `crm:token` takes `--days` (default 90, `0` means never expires). An expired token gets `401`. Each token records `last_used_at` as it is used.
+- `crm:token:revoke <email>` deletes every token a user holds.
+- Rate limiting: 300 requests per minute per client on the API, answered with `429` beyond that.
+
+## Slice 3: tasks and ownership
+
+- Companies and contacts have an `owner` (a user). Set `owner_id` on create or update, filter lists with `?owner_id=`, and see the owner on the record. Unknown users are rejected with `422`.
+- Activities can be assigned with `assigned_to_id`, filtered with `?assigned_to_id=`, and the assignee loads on the record.
+- `GET /users` lists every user (id, name, email, role) for the pickers the UI will need.
+- `GET /tasks` is the tasks feed: open tasks with a due date, soonest first, each flagged `overdue` when it is late. Filters: `?assigned_to=me` (or a user id), `?due=overdue|today|week`, `?done=true` to include completed tasks.
 
 ## Quick start
 
@@ -30,7 +44,9 @@ go run . serve            # http://127.0.0.1:8000
 To get a token, set `CRM_SEED_TOKEN` in `.env` before seeding (local development only), or issue one:
 
 ```sh
-go run . crm:token admin@midad.dev my-laptop    # prints the token once
+go run . crm:token admin@midad.dev my-laptop    # prints the token once, valid 90 days
+go run . crm:token admin@midad.dev ci --days 30 # a shorter-lived token
+go run . crm:token:revoke admin@midad.dev       # deletes every token the user holds
 curl -H "Authorization: Bearer <token>" http://127.0.0.1:8000/api/v1/summary
 ```
 
@@ -53,16 +69,20 @@ Lists return a paginator (`data`, `current_page`, `last_page`, `total`, `next_pa
 | GET | `/summary` | Counts, open and weighted pipeline value, won value, win rate, overdue activities |
 | GET | `/pipeline` | Every stage with its deals, `deals_count`, and `total_cents` |
 | GET | `/pipeline-stages` | Stages in order |
-| GET POST | `/companies` | `?q=` searches the name |
+| GET | `/users` | Every user: id, name, email, role |
+| GET | `/tasks` | Open tasks with due dates, soonest first, `overdue` flag. `?assigned_to=me\|<id>`, `?due=overdue\|today\|week`, `?done=true` |
+| GET POST | `/companies` | `?q=` searches the name, `?owner_id=` filters by owner |
 | GET PATCH DELETE | `/companies/{id}` | Show includes contacts and deals |
-| GET POST | `/contacts` | `?q=` (name or email), `?status=`, `?company_id=` |
+| GET POST | `/contacts` | `?q=` (name or email), `?status=`, `?company_id=`, `?owner_id=` |
 | GET PATCH DELETE | `/contacts/{id}` | Statuses: lead, prospect, customer, churned |
 | GET POST | `/deals` | `?q=`, `?status=open\|won\|lost`, `?stage_id=`, `?company_id=`, `?contact_id=`. New deals start in the first open stage |
 | GET PATCH DELETE | `/deals/{id}` | Show includes company, contact, stage, and the activity timeline |
 | PUT | `/deals/{id}/stage` | Body `{"pipeline_stage_id": 4}`. Closes the deal on Won or Lost and logs it |
-| GET POST | `/activities` | `?kind=`, `?contact_id=`, `?company_id=`, `?deal_id=`, `?open=true`. Kinds: note, call, email, meeting, task. Needs a contact, company, or deal |
+| GET POST | `/activities` | `?kind=`, `?contact_id=`, `?company_id=`, `?deal_id=`, `?assigned_to_id=`, `?open=true`. Kinds: note, call, email, meeting, task. Needs a contact, company, or deal. `assigned_to_id` sets the assignee |
 | GET PATCH DELETE | `/activities/{id}` | |
 | POST DELETE | `/activities/{id}/completion` | Mark done, or reopen |
+
+Reads are open to every role. POST, PATCH, PUT, and activity completion need `admin` or `member`. DELETE needs `admin`.
 
 PATCH accepts only the fields you send. Send `null` to clear an optional field.
 
@@ -78,9 +98,9 @@ Drivers: []db.Driver{mysql.Driver},   // instead of sqlite.Driver
 
 then run `go mod tidy` and point `.env` at the server, for example `DATABASE_URL=mysql://user:pass@127.0.0.1/midad_crm` (`mariadb://` for MariaDB, `postgres://` for PostgreSQL). Migrations are written for every supported database. Tests copy the database named by `DATABASE_URL` into numbered test databases, so the test user needs permission to create them.
 
-## Auth, for now
+## Auth
 
-Authentication is a bearer token checked by a request guard (`handlers/apitokens`). Every token has full access, and there is no sign-up or roles yet. A later slice hardens this with users and roles, token scopes and expiry, and rate limiting.
+Authentication is a bearer token checked by a request guard (`handlers/apitokens`), with role middleware on top (`middleware/access.go`): `CanWrite` for changes, `CanDelete` for deletes. Tokens are stored as SHA-256 hashes, expire after `--days` (90 by default), and track `last_used_at`. The API is throttled to 300 requests per minute per client. The web UI signs in with a session instead (see Web UI).
 
 ## Web UI
 
@@ -93,11 +113,12 @@ Inertia, React, and Tailwind. Arabic by default with an English toggle (stored i
 
 ## Roadmap
 
-1. API: contacts, companies, deals, activities (this slice).
-2. Web UI: dashboard, pipeline board, record pages, login, Arabic and English (this slice).
-3. Users, roles, and teams. Record ownership and permissions.
-4. Tasks and reminders, email logging, import and export (CSV).
-5. Products and quotes, invoices, and reports.
+1. API: contacts, companies, deals, activities (done).
+2. API hardening: roles, token expiry and revocation, rate limiting (done).
+3. Tasks and ownership: record owners, activity assignees, tasks feed (done).
+4. Web UI: dashboard, pipeline board, record pages, tasks page, login, Arabic and English (done).
+5. Import and export (CSV), email logging, reminders.
+6. Products and quotes, invoices, and reports. Teams.
 
 ## License
 
@@ -109,7 +130,7 @@ MIT. See [LICENSE](LICENSE).
 
 نظام CRM للفرق الصغيرة، مبني بإطار [Laravel for Go](https://laravel.com/go/docs/installation) الرسمي. جهات الاتصال، الشركات، الصفقات على خط مبيعات، وسجل زمني للأنشطة.
 
-> **الحالة: الشريحة الأولى، واجهة JSON البرمجية.** إطار Laravel for Go لسه في مرحلة بيتا (قبل 1.0)، فنسخة الإطار مثبّتة في `go.mod` (`go.laravel.com v0.1.2`) وكل حاجة هنا مغطاة بالاختبارات. الواجهة المتحركة جاية في الشريحة التالية.
+> **الحالة: الشريحة التالتة. واجهة JSON البرمجية اتقوّت (أدوار وانتهاء توكن وتحديد معدل) ودلوقتي فيها ملكية السجلات وقائمة المهام.** إطار Laravel for Go لسه في مرحلة بيتا (قبل 1.0)، فنسخة الإطار مثبّتة في `go.mod` (`go.laravel.com v0.1.2`) وكل حاجة هنا مغطاة بالاختبارات. الواجهة المتحركة جاية في الشريحة التالية.
 
 ## إيه اللي في الشريحة الأولى
 
@@ -118,7 +139,21 @@ MIT. See [LICENSE](LICENSE).
 - تقارير للقراءة بس للوحة التحكم: `/summary` (قيمة الصفقات المفتوحة والمرجّحة ونسبة الفوز والأنشطة المتأخرة) و`/pipeline` (لوحة جاهزة للكانبان).
 - مصادقة بتوكن Bearer. التوكنات بتتخزن كـ SHA-256 hash.
 - SQLite للتطوير والاختبارات. وMySQL وMariaDB وPostgreSQL شغالين بتغيير الـ driver.
-- بيانات تجريبية، اختبار لكل endpoint (35 اختبار)، CI، وسكربت smoke بيشغّل السيرفر الحقيقي.
+- بيانات تجريبية، اختبار لكل endpoint (48 اختبار)، CI، وسكربت smoke بيشغّل السيرفر الحقيقي.
+
+## الشريحة التانية: التقوية والأدوار
+
+- أدوار لكل مستخدم: `admin` (صلاحية كاملة)، و`member` (قراءة وكتابة من غير حذف)، و`viewer` (قراءة بس). الكتابة والحذف بيرجعوا `403` من غير الدور المناسب. المستخدم التجريبي `admin@midad.dev` دوره أدمن.
+- انتهاء التوكن: أمر `crm:token` بياخد `--days` (الافتراضي 90 يوم، و`0` معناها من غير انتهاء). التوكن المنتهي بيرجع `401`. وكل توكن بيسجّل `last_used_at` مع الاستخدام.
+- `crm:token:revoke <email>` بيمسح كل توكنات المستخدم.
+- تحديد معدل الطلبات: 300 طلب في الدقيقة لكل عميل على الـ API، وبعدها بيرجع `429`.
+
+## الشريحة التالتة: المهام والملكية
+
+- الشركات وجهات الاتصال ليهم `owner` (مستخدم). حدّد `owner_id` عند الإنشاء أو التعديل، وفلتر القوائم بـ `?owner_id=`، وشوف المالك على السجل. المستخدم غير الموجود بيترفض بـ `422`.
+- الأنشطة ممكن تتسنّد بـ `assigned_to_id`، وتتفلتر بـ `?assigned_to_id=`، والمسنود إليه بيظهر على السجل.
+- `GET /users` بيعرض كل المستخدمين (المعرف والاسم والإيميل والدور) لقوائم الاختيار في الواجهة.
+- `GET /tasks` قائمة المهام: المهام المفتوحة اللي ليها تاريخ استحقاق، الأقرب الأول، وكل مهمة متأخرة متعلّم عليها `overdue`. الفلاتر: `?assigned_to=me` (أو معرف مستخدم)، و`?due=overdue|today|week`، و`?done=true` عشان تشمل المكتملة.
 
 ## تشغيل سريع
 
@@ -135,7 +170,9 @@ go run . serve            # http://127.0.0.1:8000
 للحصول على توكن، حط `CRM_SEED_TOKEN` في `.env` قبل الـ seed (للتطوير المحلي بس)، أو أصدر توكن:
 
 ```sh
-go run . crm:token admin@midad.dev my-laptop    # بيطبع التوكن مرة واحدة
+go run . crm:token admin@midad.dev my-laptop    # بيطبع التوكن مرة واحدة، صالح 90 يوم
+go run . crm:token admin@midad.dev ci --days 30 # توكن بمدة أقصر
+go run . crm:token:revoke admin@midad.dev       # بيمسح كل توكنات المستخدم
 curl -H "Authorization: Bearer <token>" http://127.0.0.1:8000/api/v1/summary
 ```
 
@@ -152,15 +189,15 @@ go test ./...
 
 القوائم بترجع صفحات (`data` و`current_page` و`last_page` و`total` و`next_page_url`...) بواقع 25 سجل في الصفحة، و`?page=N`. السجل الواحد بيرجع `{"data": {...}}`. المبالغ أعداد صحيحة بأصغر وحدة (`amount_cents`) مع `currency` من 3 حروف (الافتراضي `EGP`).
 
-الجدول الكامل للمسارات في القسم الإنجليزي فوق. الفلاتر زي `?q=` و`?status=` و`?company_id=` و`?stage_id=` و`?open=true` شغالة على القوائم. وأمر `PATCH` بيقبل الحقول اللي بتبعتها بس، و`null` بيمسح الحقل الاختياري.
+الجدول الكامل للمسارات في القسم الإنجليزي فوق. الفلاتر زي `?q=` و`?status=` و`?company_id=` و`?owner_id=` و`?stage_id=` و`?assigned_to_id=` و`?open=true` شغالة على القوائم. وأمر `PATCH` بيقبل الحقول اللي بتبعتها بس، و`null` بيمسح الحقل الاختياري. القراءة متاحة لكل الأدوار، وPOST وPATCH وPUT وإكمال الأنشطة محتاجة `admin` أو `member`، وDELETE محتاج `admin`.
 
 ## تغيير قاعدة البيانات
 
 الافتراضي SQLite. للتحويل لـ MySQL أو MariaDB غيّر الـ driver في `bootstrap/app.go` (استورد `go.laravel.com/db/mysql` واستخدم `mysql.Driver`)، وشغّل `go mod tidy`، وغيّر `DATABASE_URL` في `.env` (مثلا `mysql://user:pass@127.0.0.1/midad_crm`، و`mariadb://` لـ MariaDB، و`postgres://` لـ PostgreSQL). الـ migrations شغالة على كل القواعد المدعومة. الاختبارات بتنسخ القاعدة لقواعد اختبار مرقمة، فمستخدم الاختبار لازم يقدر ينشئ قواعد.
 
-## المصادقة حاليا
+## المصادقة
 
-المصادقة بتوكن Bearer بيتحقق منه request guard (`handlers/apitokens`). كل توكن له صلاحية كاملة ومفيش تسجيل مستخدمين أو أدوار لسه. شريحة قادمة هتقوّي ده بمستخدمين وأدوار ونطاقات وانتهاء للتوكن وتحديد معدل الطلبات.
+المصادقة بتوكن Bearer بيتحقق منه request guard (`handlers/apitokens`)، وفوقه middleware للأدوار (`middleware/access.go`): `CanWrite` للتعديلات و`CanDelete` للحذف. التوكنات متخزنة كـ SHA-256 hash، وبتنتهي بعد `--days` (90 يوم افتراضيا)، وبتسجّل `last_used_at`. الـ API محدود بـ 300 طلب في الدقيقة لكل عميل. الواجهة بتدخل بالـ session بدل التوكن (شوف الواجهة).
 
 ## الواجهة
 

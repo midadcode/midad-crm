@@ -22,15 +22,25 @@ func database(ctx context.Context) error {
 	user, err := factories.User.Create(ctx, func(user *models.User) {
 		user.Name = "Midad Admin"
 		user.Email = "admin@midad.dev"
+		user.Role = models.RoleAdmin
 	})
 	if err != nil {
 		return err
 	}
 
 	if token := os.Getenv("CRM_SEED_TOKEN"); token != "" {
-		if _, err := actions.StoreToken(ctx, &user, "seed", token); err != nil {
+		if _, err := actions.StoreToken(ctx, &user, "seed", token, 0); err != nil {
 			return err
 		}
+	}
+
+	member, err := factories.User.Create(ctx, func(member *models.User) {
+		member.Name = "Layla Nasser"
+		member.Email = "layla@midad.dev"
+		member.Role = models.RoleMember
+	})
+	if err != nil {
+		return err
 	}
 
 	stages, err := seedStages(ctx)
@@ -38,7 +48,7 @@ func database(ctx context.Context) error {
 		return err
 	}
 
-	return seedDemoData(ctx, stages)
+	return seedDemoData(ctx, stages, user, member)
 }
 
 func seedStages(ctx context.Context) (map[string]models.PipelineStage, error) {
@@ -62,7 +72,7 @@ func seedStages(ctx context.Context) (map[string]models.PipelineStage, error) {
 	return stages, nil
 }
 
-func seedDemoData(ctx context.Context, stages map[string]models.PipelineStage) error {
+func seedDemoData(ctx context.Context, stages map[string]models.PipelineStage, admin, member models.User) error {
 	now := date.Now(ctx)
 
 	nile, err := factories.Company.Create(ctx, func(c *models.Company) {
@@ -70,6 +80,7 @@ func seedDemoData(ctx context.Context, stages map[string]models.PipelineStage) e
 		c.Domain = new("nilelogistics.example")
 		c.Industry = new("Logistics")
 		c.Employees = new(int64(120))
+		c.OwnerID = &admin.ID
 	})
 	if err != nil {
 		return err
@@ -80,6 +91,7 @@ func seedDemoData(ctx context.Context, stages map[string]models.PipelineStage) e
 		c.Industry = new("Food & Beverage")
 		c.City = new("Mansoura")
 		c.Employees = new(int64(45))
+		c.OwnerID = &member.ID
 	})
 	if err != nil {
 		return err
@@ -90,6 +102,7 @@ func seedDemoData(ctx context.Context, stages map[string]models.PipelineStage) e
 		c.FirstName, c.LastName, c.Email = "Sara", "Hassan", "sara@nilelogistics.example"
 		c.JobTitle = new("Head of Operations")
 		c.Status = "prospect"
+		c.OwnerID = &admin.ID
 	})
 	if err != nil {
 		return err
@@ -100,6 +113,7 @@ func seedDemoData(ctx context.Context, stages map[string]models.PipelineStage) e
 		c.FirstName, c.LastName, c.Email = "Omar", "Farouk", "omar@deltafoods.example"
 		c.JobTitle = new("Owner")
 		c.Status = "customer"
+		c.OwnerID = &member.ID
 	})
 	if err != nil {
 		return err
@@ -131,6 +145,18 @@ func seedDemoData(ctx context.Context, stages map[string]models.PipelineStage) e
 		a.Kind, a.Subject = "call", "Walk Sara through the proposal"
 		a.DealID, a.ContactID, a.CompanyID = &rollout.ID, &sara.ID, &nile.ID
 		a.DueAt = &due
+		a.AssignedToID = &admin.ID
+	})
+	if err != nil {
+		return err
+	}
+
+	overdue := now.Add(-24 * time.Hour)
+	_, err = factories.Activity.Create(ctx, func(a *models.Activity) {
+		a.Kind, a.Subject = "task", "Send Omar the renewal quote"
+		a.ContactID, a.CompanyID = &omar.ID, &delta.ID
+		a.DueAt = &overdue
+		a.AssignedToID = &member.ID
 	})
 
 	return err

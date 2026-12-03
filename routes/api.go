@@ -18,37 +18,43 @@ import (
 	"app/handlers/pipeline"
 	"app/handlers/pipelinestages"
 	"app/handlers/summary"
+	"app/handlers/tasks"
+	"app/handlers/users"
+	access "app/middleware"
 )
 
 func API(route *routing.Router, cfg *config.Config) {
 	route.Get("/version", version)
 
-	crm := route.Middleware(auth.Via(apitokens.User))
+	read := route.Middleware(auth.Via(apitokens.User))
+	write := read.Middleware(access.CanWrite{})
+	remove := read.Middleware(access.CanDelete{})
 
-	crm.Get("/me", me.Show)
-	crm.Get("/summary", summary.Show)
-	crm.Get("/pipeline", pipeline.Show)
-	crm.Get("/pipeline-stages", pipelinestages.Index)
+	read.Get("/me", me.Show)
+	read.Get("/summary", summary.Show)
+	read.Get("/pipeline", pipeline.Show)
+	read.Get("/pipeline-stages", pipelinestages.Index)
+	read.Get("/users", users.Index)
+	read.Get("/tasks", tasks.Index)
 
-	crm.Resource("companies", routing.Resource{
-		Index: companies.Index, Store: companies.Store, Show: companies.Show,
-		Update: companies.Update, Destroy: companies.Destroy,
-	})
-	crm.Resource("contacts", routing.Resource{
-		Index: contacts.Index, Store: contacts.Store, Show: contacts.Show,
-		Update: contacts.Update, Destroy: contacts.Destroy,
-	})
-	crm.Resource("deals", routing.Resource{
-		Index: deals.Index, Store: deals.Store, Show: deals.Show,
-		Update: deals.Update, Destroy: deals.Destroy,
-	})
-	crm.Put("/deals/{deal}/stage", dealstages.Update)
-	crm.Resource("activities", routing.Resource{
-		Index: activities.Index, Store: activities.Store, Show: activities.Show,
-		Update: activities.Update, Destroy: activities.Destroy,
-	})
-	crm.Post("/activities/{activity}/completion", activitycompletions.Store)
-	crm.Delete("/activities/{activity}/completion", activitycompletions.Destroy)
+	read.Resource("companies", routing.Resource{Index: companies.Index, Show: companies.Show})
+	write.Resource("companies", routing.Resource{Store: companies.Store, Update: companies.Update})
+	remove.Resource("companies", routing.Resource{Destroy: companies.Destroy})
+
+	read.Resource("contacts", routing.Resource{Index: contacts.Index, Show: contacts.Show})
+	write.Resource("contacts", routing.Resource{Store: contacts.Store, Update: contacts.Update})
+	remove.Resource("contacts", routing.Resource{Destroy: contacts.Destroy})
+
+	read.Resource("deals", routing.Resource{Index: deals.Index, Show: deals.Show})
+	write.Resource("deals", routing.Resource{Store: deals.Store, Update: deals.Update})
+	remove.Resource("deals", routing.Resource{Destroy: deals.Destroy})
+	write.Put("/deals/{deal}/stage", dealstages.Update)
+
+	read.Resource("activities", routing.Resource{Index: activities.Index, Show: activities.Show})
+	write.Resource("activities", routing.Resource{Store: activities.Store, Update: activities.Update})
+	remove.Resource("activities", routing.Resource{Destroy: activities.Destroy})
+	write.Post("/activities/{activity}/completion", activitycompletions.Store)
+	write.Delete("/activities/{activity}/completion", activitycompletions.Destroy)
 }
 
 func version(*web.Request) *web.Response {

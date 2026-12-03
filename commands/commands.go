@@ -6,4 +6,5 @@ var All = []laravel.Command{
 	&Inspire{},
 	&CrmToken{},
 	&CrmPassword{},
+	&CrmTokenRevoke{},
 }

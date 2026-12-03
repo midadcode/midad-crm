@@ -15,7 +15,7 @@ func TestARealTokenAuthenticatesItsOwner(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 
-	token, err := actions.IssueToken(client.Context(), &user, "tests")
+	token, err := actions.IssueToken(client.Context(), &user, "tests", 0)
 	if err != nil {
 		t.Fatal(err)
 	}

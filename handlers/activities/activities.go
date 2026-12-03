@@ -13,21 +13,23 @@ import (
 )
 
 type Filters struct {
-	Kind      string `json:"kind"`
-	ContactID int64  `json:"contact_id"`
-	CompanyID int64  `json:"company_id"`
-	DealID    int64  `json:"deal_id"`
-	Open      bool   `json:"open"`
+	Kind         string `json:"kind"`
+	ContactID    int64  `json:"contact_id"`
+	CompanyID    int64  `json:"company_id"`
+	DealID       int64  `json:"deal_id"`
+	AssignedToID int64  `json:"assigned_to_id"`
+	Open         bool   `json:"open"`
 }
 
 type StoreActivity struct {
-	Kind      string     `json:"kind"`
-	Subject   string     `json:"subject"`
-	Body      *string    `json:"body"`
-	ContactID *int64     `json:"contact_id"`
-	CompanyID *int64     `json:"company_id"`
-	DealID    *int64     `json:"deal_id"`
-	DueAt     *time.Time `json:"due_at"`
+	Kind         string     `json:"kind"`
+	Subject      string     `json:"subject"`
+	Body         *string    `json:"body"`
+	ContactID    *int64     `json:"contact_id"`
+	CompanyID    *int64     `json:"company_id"`
+	DealID       *int64     `json:"deal_id"`
+	DueAt        *time.Time `json:"due_at"`
+	AssignedToID *int64     `json:"assigned_to_id"`
 }
 
 func (f *StoreActivity) Rules() validation.Rules {
@@ -38,14 +40,16 @@ func (f *StoreActivity) Rules() validation.Rules {
 		rule.Field(&f.ContactID, model.Exists[models.Contact]()),
 		rule.Field(&f.CompanyID, model.Exists[models.Company]()),
 		rule.Field(&f.DealID, model.Exists[models.Deal]()),
+		rule.Field(&f.AssignedToID, model.Exists[models.User]()),
 	)
 }
 
 type UpdateActivity struct {
-	Kind    validation.Sometimes[string]     `json:"kind"`
-	Subject validation.Sometimes[string]     `json:"subject"`
-	Body    validation.Sometimes[*string]    `json:"body"`
-	DueAt   validation.Sometimes[*time.Time] `json:"due_at"`
+	Kind         validation.Sometimes[string]     `json:"kind"`
+	Subject      validation.Sometimes[string]     `json:"subject"`
+	Body         validation.Sometimes[*string]    `json:"body"`
+	DueAt        validation.Sometimes[*time.Time] `json:"due_at"`
+	AssignedToID validation.Sometimes[*int64]     `json:"assigned_to_id"`
 }
 
 func (f *UpdateActivity) Rules() validation.Rules {
@@ -53,6 +57,7 @@ func (f *UpdateActivity) Rules() validation.Rules {
 		rule.Field(&f.Kind, rule.Required, rule.In(models.ActivityKinds...)),
 		rule.Field(&f.Subject, rule.Required, rule.Max(255)),
 		rule.Field(&f.Body, rule.Max(10000)),
+		rule.Field(&f.AssignedToID, model.Exists[models.User]()),
 	)
 }
 
@@ -75,6 +80,9 @@ func Index(r *web.Request) *web.Response {
 	if filters.DealID != 0 {
 		query = query.WhereEq("deal_id", filters.DealID)
 	}
+	if filters.AssignedToID != 0 {
+		query = query.WhereEq("assigned_to_id", filters.AssignedToID)
+	}
 	if filters.Open {
 		query = query.WhereNull("completed_at")
 	}
@@ -93,7 +101,12 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.JSON(map[string]any{"data": activity})
+	loaded, err := model.Query[models.Activity]().With("assigned_to").Find(r, activity.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(map[string]any{"data": loaded})
 }
 
 func Store(r *web.Request) *web.Response {
@@ -109,6 +122,7 @@ func Store(r *web.Request) *web.Response {
 	activity := models.Activity{
 		Kind: form.Kind, Subject: form.Subject, Body: form.Body,
 		ContactID: form.ContactID, CompanyID: form.CompanyID, DealID: form.DealID, DueAt: form.DueAt,
+		AssignedToID: form.AssignedToID,
 	}
 	if err := model.Create(r, &activity); err != nil {
 		return web.Fail(err)
@@ -130,6 +144,7 @@ func Update(r *web.Request) *web.Response {
 
 	err = model.Update(r, &activity, db.Values{
 		"kind": form.Kind, "subject": form.Subject, "body": form.Body, "due_at": form.DueAt,
+		"assigned_to_id": form.AssignedToID,
 	})
 	if err != nil {
 		return web.Fail(err)

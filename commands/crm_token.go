@@ -2,6 +2,8 @@ package commands
 
 import (
 	"context"
+	"flag"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/console"
@@ -12,10 +14,16 @@ import (
 )
 
 // CrmToken issues an API token for a user.
-type CrmToken struct{}
+type CrmToken struct {
+	days int
+}
 
 func (*CrmToken) Name() string        { return "crm:token" }
 func (*CrmToken) Description() string { return "Issue an API token for a user, shown once" }
+
+func (t *CrmToken) Flags(flags *flag.FlagSet) {
+	flags.IntVar(&t.days, "days", 90, "Days until the token expires, 0 for never")
+}
 
 func (*CrmToken) Arguments() []laravel.Argument {
 	return []laravel.Argument{
@@ -24,7 +32,7 @@ func (*CrmToken) Arguments() []laravel.Argument {
 	}
 }
 
-func (*CrmToken) Run(ctx context.Context, c *console.Console) error {
+func (t *CrmToken) Run(ctx context.Context, c *console.Console) error {
 	user, err := model.Query[models.User]().WhereEq("email", c.Args[0]).First(ctx)
 	if err != nil {
 		return err
@@ -35,7 +43,7 @@ func (*CrmToken) Run(ctx context.Context, c *console.Console) error {
 		name = c.Args[1]
 	}
 
-	token, err := actions.IssueToken(ctx, &user, name)
+	token, err := actions.IssueToken(ctx, &user, name, time.Duration(t.days)*24*time.Hour)
 	if err != nil {
 		return err
 	}
