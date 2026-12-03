@@ -4,7 +4,7 @@
 
 A CRM for small teams, built with the official [Laravel for Go](https://laravel.com/go/docs/installation) framework. Contacts, companies, deals on a pipeline, and a timeline of activities.
 
-> **Status: slice 5 of the build. The JSON API is hardened (roles, token expiry, rate limiting) and covers ownership, a tasks feed, CSV import/export, and products, quotes, and invoices.** Laravel for Go is in beta (pre-1.0), so the framework version is pinned in `go.mod` (`go.laravel.com v0.1.2`) and everything here is covered by tests. The animated web UI comes in the next slice.
+> **Status: slice 1 (JSON API), slice 2 (hardening: roles, token expiry, rate limiting), slice 3 (ownership and tasks feed), slice 4 (CSV import/export), CSV import/export, plus the web UI.** Laravel for Go is in beta (pre-1.0), so the framework version is pinned in `go.mod` (`go.laravel.com v0.1.2`) and everything here is covered by tests. The web UI is in `resources/js`.
 
 ## What slice 1 includes
 
@@ -126,18 +126,16 @@ then run `go mod tidy` and point `.env` at the server, for example `DATABASE_URL
 
 ## Auth
 
-Authentication is a bearer token checked by a request guard (`handlers/apitokens`), with role middleware on top (`middleware/access.go`): `CanWrite` for changes, `CanDelete` for deletes. Tokens are stored as SHA-256 hashes, expire after `--days` (90 by default), and track `last_used_at`. The API is throttled to 300 requests per minute per client. There is still no browser sign-up; session login for the web UI comes with the UI slice.
+Authentication is a bearer token checked by a request guard (`handlers/apitokens`), with role middleware on top (`middleware/access.go`): `CanWrite` for changes, `CanDelete` for deletes. Tokens are stored as SHA-256 hashes, expire after `--days` (90 by default), and track `last_used_at`. The API is throttled to 300 requests per minute per client. The web UI signs in with a session instead (see Web UI).
 
-## What the UI slice needs
+## Web UI
 
-The next slice builds the web app on this API, with Inertia, React, and Tailwind from the framework's starter kit, and animation that feels designed rather than generated. It will use:
+Inertia, React, and Tailwind. Arabic by default with an English toggle (stored in the browser), right-to-left layout through logical CSS properties, and a warm paper-and-graphite theme.
 
-- `GET /pipeline` for the kanban board and `PUT /deals/{id}/stage` for drag and drop.
-- `GET /summary` for the dashboard cards.
-- The list endpoints with `?q=` for search-as-you-type tables.
-- The activity timeline on the deal, contact, and company pages.
-- Session login (the framework's `auth.Session`) in front of the pages, so the browser does not hold an API token.
-- Arabic and English with right-to-left layout.
+- Pages: dashboard, drag-and-drop pipeline board, deals, contacts, companies, activities, and record pages with timelines and edit drawers.
+- The pages call the same JSON handlers as the API, mounted under `/app-api` behind the session, with the CSRF token in the `X-CSRF-TOKEN` header. API tokens are not used in the browser.
+- Build: `npm ci && npm run build`. Check types with `npm run types:check`.
+- Sign in at `/login`. The seeder creates `admin@midad.dev` (dev only, change it). Set a real password with `./app crm:password EMAIL PASSWORD`.
 
 ## Roadmap
 
@@ -145,9 +143,8 @@ The next slice builds the web app on this API, with Inertia, React, and Tailwind
 2. API hardening: roles, token expiry and revocation, rate limiting (done).
 3. Tasks and ownership: record owners, activity assignees, tasks feed (done).
 4. CSV import and export (done).
-5. Products, quotes, and invoices (done).
-6. Web UI: dashboard, pipeline board, record pages, tasks page, quotes and invoices, login, Arabic and English.
-7. Email logging, reminders, and reports. Teams.
+5. Web UI: dashboard, pipeline board, record pages, tasks page, CSV import/export, login, Arabic and English (done).
+6. Email logging, reminders, products and quotes, invoices, and reports. Teams.
 
 ## License
 
@@ -239,11 +236,11 @@ go test ./...
 
 ## المصادقة
 
-المصادقة بتوكن Bearer بيتحقق منه request guard (`handlers/apitokens`)، وفوقه middleware للأدوار (`middleware/access.go`): `CanWrite` للتعديلات و`CanDelete` للحذف. التوكنات متخزنة كـ SHA-256 hash، وبتنتهي بعد `--days` (90 يوم افتراضيا)، وبتسجّل `last_used_at`. الـ API محدود بـ 300 طلب في الدقيقة لكل عميل. لسه مفيش تسجيل دخول من المتصفح؛ ده جاي مع شريحة الواجهة.
+المصادقة بتوكن Bearer بيتحقق منه request guard (`handlers/apitokens`)، وفوقه middleware للأدوار (`middleware/access.go`): `CanWrite` للتعديلات و`CanDelete` للحذف. التوكنات متخزنة كـ SHA-256 hash، وبتنتهي بعد `--days` (90 يوم افتراضيا)، وبتسجّل `last_used_at`. الـ API محدود بـ 300 طلب في الدقيقة لكل عميل. الواجهة بتدخل بالـ session بدل التوكن (شوف الواجهة).
 
-## الشريحة التالية: الواجهة
+## الواجهة
 
-هتتبني على الـ API ده بـ Inertia وReact وTailwind من الـ starter kit، بحركة متصممة بإيد مش شكلها مولّد. هتستخدم `/pipeline` للوحة الكانبان مع `PUT /deals/{id}/stage` للسحب والإفلات، و`/summary` لكروت لوحة التحكم، وتسجيل دخول بالـ session، وعربي وإنجليزي مع دعم الاتجاه من اليمين لليسار.
+Inertia وReact وTailwind. عربي افتراضي مع زر للإنجليزي، واتجاه من اليمين لليسار، وتصميم بألوان ورق دافي وجرافيت. الصفحات: لوحة التحكم، مسار المبيعات بالسحب والإفلات، الصفقات، جهات الاتصال، الشركات، الأنشطة، وصفحات التفاصيل مع الخط الزمني. الصفحات بتنادي نفس handlers الـ API تحت `/app-api` بعد تسجيل الدخول بالـ session ومعاها CSRF، من غير توكنات. البناء: `npm ci && npm run build`. الدخول من `/login`، والمستخدم التجريبي `admin@midad.dev` (للتطوير بس)، ولتعيين كلمة سر حقيقية: `./app crm:password EMAIL PASSWORD`.
 
 ## الترخيص
 
