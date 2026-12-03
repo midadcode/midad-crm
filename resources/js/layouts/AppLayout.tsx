@@ -1,5 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { LayoutGroup, motion } from 'motion/react';
+import { LayoutGroup, MotionConfig, motion } from 'motion/react';
 import {
     Building2,
     CalendarCheck2,
@@ -12,10 +12,12 @@ import {
     Package,
     FileText,
     Receipt,
+    Search,
     type LucideIcon,
 } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
 import { Wordmark } from '@/components/Logo';
+import { CommandPalette } from '@/components/kit/CommandPalette';
 import { Avatar, cx } from '@/components/ui';
 import { useI18n, type TKey } from '@/lib/i18n';
 
@@ -33,6 +35,8 @@ const items: Array<{ href: string; key: TKey; icon: LucideIcon; match: (p: strin
     { href: '/tasks', key: 'nav.tasks', icon: ListTodo, match: (p) => p.startsWith('/tasks') },
     { href: '/activities', key: 'nav.activities', icon: CalendarCheck2, match: (p) => p.startsWith('/activities') },
 ];
+
+const openPalette = () => window.dispatchEvent(new Event('open-command-palette'));
 
 function LanguageToggle({ className }: { className?: string }) {
     const { lang, setLang, t } = useI18n();
@@ -63,12 +67,21 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     const signOut = () => router.post('/logout');
 
     return (
+        <MotionConfig reducedMotion="user">
         <div className="paper-grid min-h-screen">
             {/* desktop sidebar */}
             <aside className="fixed inset-y-0 start-0 z-40 hidden w-[248px] flex-col bg-graphite px-4 py-6 text-paper md:flex">
                 <Link href="/" className="focus-ring mb-9 ms-2 rounded-lg">
                     <Wordmark light />
                 </Link>
+                <button
+                    onClick={openPalette}
+                    className="focus-ring mb-4 flex h-10 items-center gap-2.5 rounded-xl bg-white/[0.07] px-3.5 text-[13px] text-faint transition hover:bg-white/[0.12] hover:text-paper"
+                >
+                    <Search size={15} />
+                    <span className="flex-1 text-start">{t('cmd.open')}</span>
+                    <kbd className="rounded border border-white/15 px-1.5 text-[10px]" dir="ltr">Ctrl K</kbd>
+                </button>
                 <LayoutGroup id="nav">
                     <nav className="flex flex-1 flex-col gap-1">
                         {items.map(({ href, key, icon: Icon, match }) => {
@@ -128,6 +141,13 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                     <Wordmark />
                 </Link>
                 <div className="flex items-center gap-1">
+                    <button
+                        onClick={openPalette}
+                        aria-label={t('cmd.open')}
+                        className="focus-ring grid size-9 place-items-center rounded-lg text-muted hover:bg-ink/[0.06]"
+                    >
+                        <Search size={17} />
+                    </button>
                     <LanguageToggle className="text-muted hover:!bg-ink/[0.06]" />
                     <button
                         onClick={signOut}
@@ -140,8 +160,14 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             </header>
 
             <main className="px-4 pb-28 pt-6 md:ps-[248px] md:pb-16 md:pt-0">
-                <div className="mx-auto max-w-[1180px] md:px-10 md:pt-12">{children}</div>
+                <div className="mx-auto max-w-[1180px] md:px-10 md:pt-12">
+                    <motion.div key={url.split('?')[0]} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}>
+                        {children}
+                    </motion.div>
+                </div>
             </main>
+
+            <CommandPalette pages={items.map(({ href, key, icon: Icon }) => ({ href, label: t(key), icon: <Icon size={16} /> }))} />
 
             {/* mobile bottom bar */}
             <nav className="fixed inset-x-3 bottom-3 z-40 flex items-center gap-0.5 overflow-x-auto rounded-2xl bg-graphite p-1.5 [scrollbar-width:none] shadow-[0_12px_32px_-8px_rgb(0_0_0/0.45)] md:hidden">
@@ -174,6 +200,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 </LayoutGroup>
             </nav>
         </div>
+        </MotionConfig>
     );
 }
 

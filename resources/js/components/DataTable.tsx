@@ -1,8 +1,10 @@
 import { Link } from '@inertiajs/react';
-import { motion } from 'motion/react';
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
-import type { ReactNode } from 'react';
-import { Card, Empty, Skeleton, cx } from '@/components/ui';
+import { AnimatePresence, motion } from 'motion/react';
+import { ArrowDown, ArrowUp, ChevronsUpDown, Search, X } from 'lucide-react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { Checkbox, EmptyState } from '@/components/kit/primitives';
+import { Pagination } from '@/components/kit/navigation';
+import { Card, Skeleton, cx } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import type { Paginator } from '@/lib/api';
 
@@ -13,7 +15,17 @@ export type Column<T> = {
     /** hidden below the md breakpoint */
     desktopOnly?: boolean;
     align?: 'end';
+    /** Makes the header sortable. Sorts the loaded rows unless the table is given onSort. */
+    sortValue?: (row: T) => string | number | null;
+    /** Server-side sort key passed to onSort. */
+    sortKey?: string;
+    /** Left out of the mobile card. */
+    cardHide?: boolean;
+    /** Plain value for CSV export. Columns without one are skipped. */
+    exportValue?: (row: T) => string | number | null;
 };
+
+export type Sort = { key: string; dir: 'asc' | 'desc' };
 
 export function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
     return (
@@ -74,7 +86,14 @@ export function DataTable<T extends { id: number }>({
     onRow,
     onPage,
     emptyText,
+    emptyTitle,
     emptyAction,
+    selectable,
+    selected,
+    onSelect,
+    bulkActions,
+    sort,
+    onSort,
 }: {
     columns: Column<T>[];
     page: Paginator<T> | null;
@@ -83,59 +102,156 @@ export function DataTable<T extends { id: number }>({
     onRow?: (row: T) => void;
     onPage: (n: number) => void;
     emptyText: string;
+    emptyTitle?: string;
     emptyAction?: ReactNode;
+    selectable?: boolean;
+    selected?: number[];
+    onSelect?: (ids: number[]) => void;
+    /** Rendered in the bar that replaces the header while rows are selected. */
+    bulkActions?: (ids: number[]) => ReactNode;
+    sort?: Sort | null;
+    onSort?: (sort: Sort | null) => void;
 }) {
     const { t, number } = useI18n();
-    const rows = page?.data ?? [];
+    const [localSort, setLocalSort] = useState<Sort | null>(null);
+    const activeSort = onSort ? (sort ?? null) : localSort;
+    const setSort = onSort ?? setLocalSort;
+    const ids = selected ?? [];
+
+    const rows = useMemo(() => {
+        const list = page?.data ?? [];
+        if (onSort || !activeSort) return list;
+        const col = columns.find((c, i) => (c.sortKey ?? String(i)) === activeSort.key);
+        if (!col?.sortValue) return list;
+        const get = col.sortValue;
+        const dir = activeSort.dir === 'asc' ? 1 : -1;
+        return [...list].sort((a, b) => {
+            const x = get(a);
+            const y = get(b);
+            if (x === y) return 0;
+            if (x === null) return 1;
+            if (y === null) return -1;
+            return (x < y ? -1 : 1) * dir;
+        });
+    }, [page, columns, activeSort, onSort]);
+
+    const allOn = rows.length > 0 && rows.every((r) => ids.includes(r.id));
+    const toggleAll = () => onSelect?.(allOn ? ids.filter((id) => !rows.some((r) => r.id === id)) : [...new Set([...ids, ...rows.map((r) => r.id)])]);
+    const toggle = (id: number) => onSelect?.(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
+
+    const cycle = (key: string) => {
+        if (activeSort?.key !== key) setSort({ key, dir: 'asc' });
+        else if (activeSort.dir === 'asc') setSort({ key, dir: 'desc' });
+        else setSort(null);
+    };
+
+    const first = columns[0];
+    const rest = columns.slice(1).filter((c) => !c.desktopOnly && !c.cardHide && c.header);
+    const trailing = columns.filter((c, i) => i > 0 && !c.header);
 
     return (
         <Card className="overflow-hidden">
-            <table className="w-full border-collapse text-start text-sm">
+            <AnimatePresence initial={false}>
+                {selectable && ids.length > 0 && (
+                    <motion.div
+                        key="bulk"
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        className="overflow-hidden"
+                    >
+                        <div className="flex flex-wrap items-center gap-3 border-b border-line bg-ink px-4 py-2.5 text-sm text-paper">
+                            <span className="tabular-nums">
+                                {number(ids.length)} {t('common.selected')}
+                            </span>
+                            <div className="flex flex-1 flex-wrap items-center gap-2">{bulkActions?.(ids)}</div>
+                            <button
+                                onClick={() => onSelect?.([])}
+                                aria-label={t('common.clearSel')}
+                                className="focus-ring grid h-8 w-8 place-items-center rounded-lg text-paper/70 hover:bg-paper/10 hover:text-paper"
+                            >
+                                <X size={16} />
+                            </button>
+                        </div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+
+            {/* desktop table */}
+            <table className="hidden w-full border-collapse text-start text-sm md:table">
                 <thead>
                     <tr className="border-b border-line text-xs text-muted">
-                        {columns.map((c, i) => (
-                            <th
-                                key={i}
-                                className={cx(
-                                    'px-4 py-3 text-start font-medium',
-                                    c.desktopOnly && 'hidden md:table-cell',
-                                    c.align === 'end' && 'text-end',
-                                )}
-                            >
-                                {c.header}
+                        {selectable && (
+                            <th className="w-11 ps-4">
+                                <Checkbox hideLabel checked={allOn} indeterminate={!allOn && ids.length > 0} onChange={toggleAll} label={t('common.selectAll')} />
                             </th>
-                        ))}
+                        )}
+                        {columns.map((c, i) => {
+                            const key = c.sortKey ?? String(i);
+                            const sortable = !!c.sortValue || (!!onSort && !!c.sortKey);
+                            const on = activeSort?.key === key;
+                            return (
+                                <th
+                                    key={i}
+                                    aria-sort={on ? (activeSort!.dir === 'asc' ? 'ascending' : 'descending') : undefined}
+                                    className={cx('px-4 py-3 text-start font-medium', c.align === 'end' && 'text-end')}
+                                >
+                                    {sortable ? (
+                                        <button
+                                            onClick={() => cycle(key)}
+                                            className={cx(
+                                                'focus-ring -mx-1.5 inline-flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors hover:text-ink',
+                                                on && 'text-ink',
+                                            )}
+                                        >
+                                            {c.header}
+                                            {on ? (
+                                                activeSort!.dir === 'asc' ? <ArrowUp size={13} /> : <ArrowDown size={13} />
+                                            ) : (
+                                                <ChevronsUpDown size={13} className="opacity-40" />
+                                            )}
+                                        </button>
+                                    ) : (
+                                        c.header
+                                    )}
+                                </th>
+                            );
+                        })}
                     </tr>
                 </thead>
                 <tbody className={cx('transition-opacity', loading && page && 'opacity-50')}>
                     {!page &&
                         Array.from({ length: 6 }).map((_, r) => (
                             <tr key={r} className="border-b border-line last:border-0">
-                                {columns.map((c, i) => (
-                                    <td key={i} className={cx('px-4 py-4', c.desktopOnly && 'hidden md:table-cell')}>
+                                {selectable && <td />}
+                                {columns.map((_c, i) => (
+                                    <td key={i} className="px-4 py-4">
                                         <Skeleton className="h-4 w-3/4" />
                                     </td>
                                 ))}
                             </tr>
                         ))}
+                    <AnimatePresence initial>
                     {rows.map((row, r) => (
                         <motion.tr
                             key={row.id}
+                            layout="position"
                             initial={{ opacity: 0, y: 8 }}
                             animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, x: -16, transition: { duration: 0.18 } }}
                             transition={{ delay: Math.min(r, 10) * 0.025, duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-                            className="group relative border-b border-line last:border-0 hover:bg-pencil/[0.09]"
+                            className={cx(
+                                'group relative border-b border-line last:border-0 hover:bg-pencil/[0.09]',
+                                ids.includes(row.id) && 'bg-pencil/[0.14]',
+                            )}
                         >
+                            {selectable && (
+                                <td className="relative z-10 w-11 ps-4">
+                                    <Checkbox hideLabel checked={ids.includes(row.id)} onChange={() => toggle(row.id)} label={t('common.selectRow')} />
+                                </td>
+                            )}
                             {columns.map((c, i) => (
-                                <td
-                                    key={i}
-                                    className={cx(
-                                        'px-4 py-3.5 align-middle',
-                                        c.desktopOnly && 'hidden md:table-cell',
-                                        c.align === 'end' && 'text-end',
-                                        c.className,
-                                    )}
-                                >
+                                <td key={i} className={cx('px-4 py-3.5 align-middle', c.align === 'end' && 'text-end', c.className)}>
                                     {i === 0 && href ? (
                                         <Link href={href(row)} className="focus-ring block rounded after:absolute after:inset-0">
                                             {c.cell(row)}
@@ -151,35 +267,75 @@ export function DataTable<T extends { id: number }>({
                             ))}
                         </motion.tr>
                     ))}
+                    </AnimatePresence>
                 </tbody>
             </table>
-            {page && rows.length === 0 && <Empty text={emptyText} action={emptyAction} />}
-            {page && page.last_page > 1 && (
-                <div className="flex items-center justify-between border-t border-line px-4 py-3 text-[13px] text-muted">
-                    <span>
-                        {t('common.page')} {number(page.current_page)} {t('common.of')} {number(page.last_page)} ·{' '}
-                        {number(page.total)} {t('common.total')}
-                    </span>
-                    <div className="flex gap-1">
-                        <button
-                            aria-label={t('common.prev')}
-                            disabled={page.current_page <= 1}
-                            onClick={() => onPage(page.current_page - 1)}
-                            className="focus-ring grid size-8 place-items-center rounded-lg transition hover:bg-ink/[0.06] disabled:opacity-30"
+
+            {/* mobile cards */}
+            <ul className={cx('divide-y divide-line md:hidden', loading && page && 'opacity-50')}>
+                {!page &&
+                    Array.from({ length: 4 }).map((_, r) => (
+                        <li key={r} className="grid gap-2 p-4">
+                            <Skeleton className="h-4 w-1/2" />
+                            <Skeleton className="h-3 w-3/4" />
+                        </li>
+                    ))}
+                <AnimatePresence initial>
+                {rows.map((row, r) => {
+                    const title = first?.cell(row);
+                    return (
+                        <motion.li
+                            key={row.id}
+                            layout="position"
+                            initial={{ opacity: 0, y: 8 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, x: -16, transition: { duration: 0.18 } }}
+                            transition={{ delay: Math.min(r, 8) * 0.03, duration: 0.3 }}
+                            className={cx('relative p-4', ids.includes(row.id) && 'bg-pencil/[0.14]')}
                         >
-                            <ChevronLeft size={16} className="rtl:rotate-180" />
-                        </button>
-                        <button
-                            aria-label={t('common.next')}
-                            disabled={page.current_page >= page.last_page}
-                            onClick={() => onPage(page.current_page + 1)}
-                            className="focus-ring grid size-8 place-items-center rounded-lg transition hover:bg-ink/[0.06] disabled:opacity-30"
-                        >
-                            <ChevronRight size={16} className="rtl:rotate-180" />
-                        </button>
-                    </div>
-                </div>
-            )}
+                            <div className="flex items-start gap-3">
+                                {selectable && (
+                                    <span className="relative z-10 pt-0.5">
+                                        <Checkbox hideLabel checked={ids.includes(row.id)} onChange={() => toggle(row.id)} label={t('common.selectRow')} />
+                                    </span>
+                                )}
+                                <div className="min-w-0 flex-1">
+                                    {href ? (
+                                        <Link href={href(row)} className="focus-ring block rounded after:absolute after:inset-0">
+                                            {title}
+                                        </Link>
+                                    ) : onRow ? (
+                                        <button type="button" onClick={() => onRow(row)} className="focus-ring block w-full rounded text-start after:absolute after:inset-0">
+                                            {title}
+                                        </button>
+                                    ) : (
+                                        title
+                                    )}
+                                </div>
+                                {trailing.map((c, i) => (
+                                    <span key={i} className="relative z-10">
+                                        {c.cell(row)}
+                                    </span>
+                                ))}
+                            </div>
+                            {rest.length > 0 && (
+                                <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 text-[13px]">
+                                    {rest.slice(0, 6).map((c, i) => (
+                                        <div key={i} className="min-w-0">
+                                            <dt className="text-xs text-faint">{c.header}</dt>
+                                            <dd className="mt-0.5 min-w-0 truncate">{c.cell(row)}</dd>
+                                        </div>
+                                    ))}
+                                </dl>
+                            )}
+                        </motion.li>
+                    );
+                })}
+                </AnimatePresence>
+            </ul>
+
+            {page && rows.length === 0 && <EmptyState title={emptyTitle ?? emptyText} text={emptyTitle ? emptyText : undefined} action={emptyAction} />}
+            {page && <Pagination page={page.current_page} last={page.last_page} total={page.total} onPage={onPage} />}
         </Card>
     );
 }

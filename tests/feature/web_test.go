@@ -105,7 +105,7 @@ func TestAQuoteGoesFromDraftToInvoiceThroughTheSession(t *testing.T) {
 	client.Get("/quotes").AssertRedirect("/login")
 	client.ActingAs(&user).Get("/quotes").AssertInertia("Quotes/Index")
 	client.ActingAs(&user).Get("/invoices").AssertInertia("Invoices/Index")
-	client.ActingAs(&user).Get("/products").AssertInertia("Products")
+	client.ActingAs(&user).Get("/products").AssertInertia("Products/Index")
 
 	created := client.ActingAs(&user).PostJSON("/app-api/quotes", map[string]any{
 		"company_id": company.ID,

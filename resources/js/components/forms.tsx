@@ -76,7 +76,7 @@ export function ContactForm(props: Common & { initial?: Record<string, string | 
 const currencies = ['EGP', 'USD', 'EUR', 'SAR', 'AED'];
 
 export function DealForm(props: Common & { initial?: Record<string, string | number | null> }) {
-    const { t, stage } = useI18n();
+    const { stage } = useI18n();
     const { data } = useApi<{ data: Stage[] }>('/pipeline-stages');
     const editing = !!props.record;
 

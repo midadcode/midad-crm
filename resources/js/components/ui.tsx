@@ -94,14 +94,16 @@ const toneStyles: Record<string, string> = {
     pencil: 'bg-pencil/25 text-[#7a5a00]',
 };
 
-export function Badge({ tone = 'neutral', children }: { tone?: keyof typeof toneStyles; children: ReactNode }) {
+export function Badge({ tone = 'neutral', children, dot, outline }: { tone?: keyof typeof toneStyles; children: ReactNode; dot?: boolean; outline?: boolean }) {
     return (
         <span
             className={cx(
                 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium',
                 toneStyles[tone],
+                outline && '!bg-transparent ring-1 ring-inset ring-current/35',
             )}
         >
+            {dot && <span className="size-1.5 rounded-full bg-current" aria-hidden />}
             {children}
         </span>
     );
