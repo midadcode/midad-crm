@@ -2,6 +2,7 @@ package commands
 
 import (
 	"context"
+	"log/slog"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/console"
@@ -32,6 +33,8 @@ func (*CrmTokenRevoke) Run(ctx context.Context, c *console.Console) error {
 	if err != nil {
 		return err
 	}
+
+	slog.InfoContext(ctx, "api tokens revoked", "user_id", user.ID, "revoked", revoked)
 
 	c.Successf("Revoked %d tokens.", revoked)
 

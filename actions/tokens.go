@@ -3,6 +3,7 @@ package actions
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"go.laravel.com/date"
@@ -25,6 +26,8 @@ func StoreToken(ctx context.Context, user *models.User, name, plain string, life
 	if err := model.Create(ctx, &token); err != nil {
 		return "", fmt.Errorf("storing the api token: %w", err)
 	}
+
+	slog.InfoContext(ctx, "api token issued", "user_id", user.ID, "token_name", name, "expires", token.ExpiresAt != nil)
 
 	return plain, nil
 }

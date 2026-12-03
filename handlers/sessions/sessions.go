@@ -2,6 +2,7 @@ package sessions
 
 import (
 	"errors"
+	"log/slog"
 	"strings"
 
 	"go.laravel.com/auth"
@@ -10,6 +11,8 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
+
+	"app/models"
 )
 
 type Login struct {
@@ -40,6 +43,8 @@ func Store(r *web.Request) *web.Response {
 
 	if _, err := rate.Check(r, key, limit); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+			slog.WarnContext(r, "sign-in throttled", "email", form.Email, "ip", r.IP())
+
 			return web.Fail(tooMany.On("email", "Too many attempts. Try again in a minute."))
 		}
 
@@ -48,16 +53,21 @@ func Store(r *web.Request) *web.Response {
 
 	if err := auth.Attempt(r, form.Email, form.Password, form.Remember); err != nil {
 		_ = rate.Hit(r, key, limit)
+		slog.WarnContext(r, "sign-in failed", "email", form.Email, "ip", r.IP())
 
 		return web.Fail(err)
 	}
 
 	_ = rate.Clear(r, key)
+	slog.InfoContext(r, "user signed in", "email", form.Email, "ip", r.IP(), "remember", form.Remember)
 
 	return auth.RedirectIntendedRoute("dashboard")
 }
 
 func Destroy(r *web.Request) *web.Response {
+	if user := r.User[models.User](); user != nil {
+		slog.InfoContext(r, "user signed out", "user_id", user.ID, "ip", r.IP())
+	}
 	if err := auth.Logout(r); err != nil {
 		return web.Fail(err)
 	}
