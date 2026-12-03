@@ -8,6 +8,7 @@ import {
     Kanban,
     LayoutDashboard,
     LogOut,
+    ListTodo,
     type LucideIcon,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -23,6 +24,7 @@ const items: Array<{ href: string; key: TKey; icon: LucideIcon; match: (p: strin
     { href: '/deals', key: 'nav.deals', icon: Handshake, match: (p) => p.startsWith('/deals') },
     { href: '/contacts', key: 'nav.contacts', icon: ContactIcon, match: (p) => p.startsWith('/contacts') },
     { href: '/companies', key: 'nav.companies', icon: Building2, match: (p) => p.startsWith('/companies') },
+    { href: '/tasks', key: 'nav.tasks', icon: ListTodo, match: (p) => p.startsWith('/tasks') },
     { href: '/activities', key: 'nav.activities', icon: CalendarCheck2, match: (p) => p.startsWith('/activities') },
 ];
 

@@ -66,3 +66,21 @@ func TestSigningOutEndsTheSession(t *testing.T) {
 
 	client.ActingAs(&user).Post("/logout", nil).AssertRedirect("/login")
 }
+
+func TestTheTasksPageAndFeedAreAvailableToTheSession(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+
+	client.Get("/tasks").AssertRedirect("/login")
+	client.ActingAs(&user).Get("/tasks").AssertInertia("Tasks")
+	client.ActingAs(&user).GetJSON("/app-api/tasks?assigned_to=me").AssertOK()
+	client.ActingAs(&user).GetJSON("/app-api/users").AssertOK()
+}
+
+func TestViewersCannotChangeRecordsThroughTheSession(t *testing.T) {
+	client := tests.New(t)
+	viewer := client.Create(factories.User.State(func(_ *factory.Faker, u *models.User) { u.Role = models.RoleViewer }))
+
+	client.ActingAs(&viewer).GetJSON("/app-api/companies").AssertOK()
+	client.ActingAs(&viewer).PostJSON("/app-api/companies", map[string]any{"name": "Nope"}).AssertForbidden()
+}

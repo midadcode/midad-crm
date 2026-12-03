@@ -1,4 +1,8 @@
+export type Owner = { id: number; name: string } | null;
+
 export type Company = {
+    owner_id?: number | null;
+    owner?: Owner;
     id: number;
     name: string;
     domain: string | null;
@@ -14,6 +18,8 @@ export type Company = {
 };
 
 export type Contact = {
+    owner_id?: number | null;
+    owner?: Owner;
     id: number;
     company_id: number | null;
     first_name: string;
@@ -55,6 +61,8 @@ export type Deal = {
 };
 
 export type Activity = {
+    assigned_to_id?: number | null;
+    assigned_to?: Owner;
     id: number;
     kind: 'note' | 'call' | 'email' | 'meeting' | 'task' | 'stage_change';
     subject: string;
@@ -83,3 +91,5 @@ export type Summary = {
 export type Column = Stage & { deals_count: number; total_cents: number; deals: Deal[] };
 
 export const fullName = (c: Pick<Contact, 'first_name' | 'last_name'>) => `${c.first_name} ${c.last_name}`.trim();
+
+export type Task = Activity & { overdue: boolean };

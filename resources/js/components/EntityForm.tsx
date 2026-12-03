@@ -4,11 +4,12 @@ import { useI18n, type TKey } from '@/lib/i18n';
 import { Button, cx } from '@/components/ui';
 import { Lookup } from '@/components/Lookup';
 import { useToast } from '@/components/Toast';
+import { UserSelect } from '@/components/UserSelect';
 
 export type FieldSpec = {
     name: string;
     label: TKey;
-    type: 'text' | 'email' | 'tel' | 'number' | 'textarea' | 'select' | 'lookup' | 'date' | 'datetime';
+    type: 'text' | 'email' | 'tel' | 'number' | 'textarea' | 'select' | 'lookup' | 'user' | 'date' | 'datetime';
     required?: boolean;
     options?: Array<{ value: string; label: string }>;
     lookup?: 'companies' | 'contacts' | 'deals';
@@ -88,6 +89,7 @@ export function EntityForm({
             const v = values[f.name];
             if (f.type === 'number') body[f.name] = v === '' || v === null ? null : Number(v);
             else if (f.type === 'lookup') body[f.name] = v;
+            else if (f.type === 'user') body[f.name] = v === '' || v === null ? null : Number(v);
             else if (f.type === 'datetime') body[f.name] = v ? new Date(String(v)).toISOString() : null;
             else if (f.type === 'date') body[f.name] = v ? String(v) : null;
             else body[f.name] = v === '' ? (f.required ? '' : null) : v;
@@ -141,6 +143,13 @@ export function EntityForm({
                                     </option>
                                 ))}
                             </select>
+                        ) : f.type === 'user' ? (
+                            <UserSelect
+                                value={values[f.name]}
+                                onChange={(v) => set(f.name, v)}
+                                empty={t('common.unassigned')}
+                                invalid={!!error}
+                            />
                         ) : f.type === 'lookup' ? (
                             <Lookup
                                 resource={f.lookup!}

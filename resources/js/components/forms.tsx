@@ -24,6 +24,7 @@ export function CompanyForm(props: Common) {
         { name: 'phone', label: 'companies.phone', type: 'tel', half: true, dir: 'ltr' },
         { name: 'city', label: 'companies.city', type: 'text', half: true },
         { name: 'country', label: 'companies.country', type: 'text', half: true },
+        { name: 'owner_id', label: 'common.owner', type: 'user' },
         { name: 'notes', label: 'common.notes', type: 'textarea' },
     ];
 
@@ -57,6 +58,7 @@ export function ContactForm(props: Common & { initial?: Record<string, string | 
             })),
         },
         { name: 'lead_source', label: 'contacts.leadSource', type: 'text', half: true },
+        { name: 'owner_id', label: 'common.owner', type: 'user' },
         { name: 'notes', label: 'common.notes', type: 'textarea' },
     ];
 
@@ -162,6 +164,7 @@ export function ActivityForm(props: Common & { initial?: Record<string, string |
         },
         { name: 'due_at', label: 'activities.due', type: 'datetime', half: true },
         { name: 'subject', label: 'activities.subject', type: 'text', required: true },
+        { name: 'assigned_to_id', label: 'common.assignee', type: 'user' },
         { name: 'body', label: 'activities.body', type: 'textarea' },
     ];
     if (!editing) {

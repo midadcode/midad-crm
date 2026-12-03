@@ -2,6 +2,7 @@ import { Head, router } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { DataTable, SearchBox, type Column } from '@/components/DataTable';
+import { OwnerFilter } from '@/components/UserSelect';
 import { Drawer } from '@/components/Drawer';
 import { CompanyForm } from '@/components/forms';
 import { Avatar, Button, PageHeader } from '@/components/ui';
@@ -14,9 +15,10 @@ export default function Index() {
     const { t, number } = useI18n();
     const [q, setQ] = useState('');
     const [page, setPage] = useState(1);
+    const [owner, setOwner] = useState('');
     const [creating, setCreating] = useState(false);
     const debounced = useDebounced(q);
-    const { data, loading, reload } = useApi<Paginator<Company>>(`/companies${qs({ q: debounced, page: page > 1 ? page : null })}`);
+    const { data, loading, reload } = useApi<Paginator<Company>>(`/companies${qs({ q: debounced, owner_id: owner, page: page > 1 ? page : null })}`);
 
     const columns: Column<Company>[] = [
         {
@@ -58,14 +60,23 @@ export default function Index() {
                 }
             />
             <div className="mb-4 flex justify-end">
-                <SearchBox
+                <div className="flex flex-wrap items-center gap-2">
+                    <OwnerFilter
+                        value={owner}
+                        onChange={(v) => {
+                            setOwner(v);
+                            setPage(1);
+                        }}
+                    />
+                    <SearchBox
                     value={q}
                     onChange={(v) => {
                         setQ(v);
                         setPage(1);
                     }}
                     placeholder={t('companies.search')}
-                />
+                    />
+                </div>
             </div>
             <DataTable
                 columns={columns}
