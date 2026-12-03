@@ -39,7 +39,7 @@ export default function Login() {
     return (
         <div className="grid min-h-screen md:grid-cols-[1.05fr_1fr]">
             <Head title={t('login.title')} />
-            <section className="relative hidden overflow-hidden bg-graphite p-12 text-paper md:flex md:flex-col md:justify-between">
+            <section className="relative hidden overflow-hidden bg-graphite p-12 text-cream md:flex md:flex-col md:justify-between">
                 <Sketch />
                 <div className="relative flex items-center gap-2.5">
                     <PencilMark size={34} />

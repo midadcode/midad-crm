@@ -6,6 +6,7 @@ import {
     Contact as ContactIcon,
     Handshake,
     Kanban,
+    Moon,
     LayoutDashboard,
     LogOut,
     ListTodo,
@@ -13,6 +14,7 @@ import {
     FileText,
     Receipt,
     Search,
+    Sun,
     type LucideIcon,
 } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
@@ -20,6 +22,7 @@ import { Wordmark } from '@/components/Logo';
 import { CommandPalette } from '@/components/kit/CommandPalette';
 import { Avatar, cx } from '@/components/ui';
 import { useI18n, type TKey } from '@/lib/i18n';
+import { useTheme } from '@/lib/theme';
 
 type Shared = { user: { id: number; name: string; email: string } | null };
 
@@ -54,6 +57,18 @@ function LanguageToggle({ className }: { className?: string }) {
     );
 }
 
+function ThemeToggle({ className }: { className?: string }) {
+    const { theme, toggle } = useTheme();
+    const { t } = useI18n();
+    const Icon = theme === 'dark' ? Sun : Moon;
+
+    return (
+        <button onClick={toggle} aria-label={t(theme === 'dark' ? 'nav.lightMode' : 'nav.darkMode')} className={cx('focus-ring grid size-9 place-items-center rounded-lg transition hover:bg-white/10', className)}>
+            <Icon size={16} />
+        </button>
+    );
+}
+
 export default function AppLayout({ children }: { children: ReactNode }) {
     const { url, props } = usePage<Shared & Record<string, unknown>>();
     const { t } = useI18n();
@@ -70,13 +85,13 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         <MotionConfig reducedMotion="user">
         <div className="paper-grid min-h-screen">
             {/* desktop sidebar */}
-            <aside className="fixed inset-y-0 start-0 z-40 hidden w-[248px] flex-col bg-graphite px-4 py-6 text-paper md:flex">
+            <aside className="fixed inset-y-0 start-0 z-40 hidden w-[248px] flex-col bg-graphite px-4 py-6 text-cream md:flex">
                 <Link href="/" className="focus-ring mb-9 ms-2 rounded-lg">
                     <Wordmark light />
                 </Link>
                 <button
                     onClick={openPalette}
-                    className="focus-ring mb-4 flex h-10 items-center gap-2.5 rounded-xl bg-white/[0.07] px-3.5 text-[13px] text-faint transition hover:bg-white/[0.12] hover:text-paper"
+                    className="focus-ring mb-4 flex h-10 items-center gap-2.5 rounded-xl bg-white/[0.07] px-3.5 text-[13px] text-faint transition hover:bg-white/[0.12] hover:text-cream"
                 >
                     <Search size={15} />
                     <span className="flex-1 text-start">{t('cmd.open')}</span>
@@ -93,7 +108,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                     prefetch="hover"
                                     className={cx(
                                         'focus-ring relative flex h-11 items-center gap-3 rounded-xl px-3.5 text-[14px] font-medium transition-colors',
-                                        active ? 'text-ink' : 'text-faint hover:bg-white/[0.06] hover:text-paper',
+                                        active ? 'text-night' : 'text-faint hover:bg-white/[0.06] hover:text-cream',
                                     )}
                                 >
                                     {active && (
@@ -125,12 +140,15 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                     <div className="flex items-center justify-between">
                         <button
                             onClick={signOut}
-                            className="focus-ring flex h-9 items-center gap-2 rounded-lg px-3 text-[13px] text-faint transition hover:bg-white/10 hover:text-paper"
+                            className="focus-ring flex h-9 items-center gap-2 whitespace-nowrap rounded-lg px-2 text-[13px] text-faint transition hover:bg-white/10 hover:text-cream"
                         >
                             <LogOut size={15} className="rtl:-scale-x-100" />
                             {t('nav.signOut')}
                         </button>
-                        <LanguageToggle className="text-faint hover:text-paper" />
+                        <div className="flex items-center">
+                            <ThemeToggle className="text-faint hover:text-cream" />
+                            <LanguageToggle className="text-faint hover:text-cream" />
+                        </div>
                     </div>
                 </div>
             </aside>
@@ -148,6 +166,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                     >
                         <Search size={17} />
                     </button>
+                    <ThemeToggle className="text-muted hover:!bg-ink/[0.06]" />
                     <LanguageToggle className="text-muted hover:!bg-ink/[0.06]" />
                     <button
                         onClick={signOut}
@@ -182,7 +201,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                 data-active={active || undefined}
                                 className={cx(
                                     'focus-ring relative flex h-12 w-[62px] flex-none flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-medium',
-                                    active ? 'text-ink' : 'text-faint',
+                                    active ? 'text-night' : 'text-faint',
                                 )}
                             >
                                 {active && (

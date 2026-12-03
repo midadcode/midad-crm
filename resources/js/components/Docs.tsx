@@ -241,7 +241,7 @@ export function DocShow({ kind, id }: { kind: Kind; id: number }) {
                                     ))}
                                 </div>
                             )}
-                            <div className="flex items-center justify-between bg-graphite px-5 py-4 text-paper md:px-6">
+                            <div className="flex items-center justify-between bg-graphite px-5 py-4 text-cream md:px-6">
                                 <span className="text-sm text-faint">{t('doc.total')}</span>
                                 <span className="text-2xl font-semibold tabular-nums">{money(d.total_cents, d.currency)}</span>
                             </div>

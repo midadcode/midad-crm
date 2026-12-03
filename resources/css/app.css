@@ -24,6 +24,10 @@
     --color-faint: #a39d8f;
     --color-line: #e3ddcf;
     --color-line-strong: #cfc8b6;
+    /* fixed pair for surfaces that stay dark or light in both themes */
+    --color-cream: #f4f1ea;
+    --color-night: #1c1b19;
+
     --color-pencil: #f2b705;
     --color-pencil-deep: #c99400;
     --color-moss: #3f6b4f;
@@ -33,6 +37,24 @@
     --color-teal: #2f7a77;
 
     --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+[data-theme='dark'] {
+    color-scheme: dark;
+    --color-paper: #151411;
+    --color-card: #1e1d19;
+    --color-ink: #f1ede3;
+    --color-graphite: #0e0d0b;
+    --color-graphite-2: #1b1a17;
+    --color-muted: #a8a294;
+    --color-faint: #7d786b;
+    --color-line: #2e2c26;
+    --color-line-strong: #46433b;
+    --color-moss: #6fa683;
+    --color-clay: #e07a5f;
+    --color-slate: #8aa9ba;
+    --color-ochre: #d4a53c;
+    --color-teal: #5fb3ae;
 }
 
 html {
@@ -54,13 +76,13 @@ body {
 /* graph-paper texture, very faint, only on the page background */
 .paper-grid {
     background-image:
-        linear-gradient(to right, rgb(28 27 25 / 0.035) 1px, transparent 1px),
-        linear-gradient(to bottom, rgb(28 27 25 / 0.035) 1px, transparent 1px);
+        linear-gradient(to right, color-mix(in srgb, var(--color-ink) 3.5%, transparent) 1px, transparent 1px),
+        linear-gradient(to bottom, color-mix(in srgb, var(--color-ink) 3.5%, transparent) 1px, transparent 1px);
     background-size: 32px 32px;
 }
 
 .shimmer {
-    background: linear-gradient(100deg, #ebe6d8 30%, #f5f2e9 50%, #ebe6d8 70%);
+    background: linear-gradient(100deg, color-mix(in srgb, var(--color-ink) 8%, var(--color-card)) 30%, color-mix(in srgb, var(--color-ink) 3%, var(--color-card)) 50%, color-mix(in srgb, var(--color-ink) 8%, var(--color-card)) 70%);
     background-size: 200% 100%;
     animation: shimmer 1.4s linear infinite;
 }

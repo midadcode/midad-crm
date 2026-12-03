@@ -326,7 +326,7 @@ export function DocumentBuilder({
         />
       </label>
 
-      <div className="flex items-center justify-between rounded-xl bg-graphite px-4 py-3 text-paper">
+      <div className="flex items-center justify-between rounded-xl bg-graphite px-4 py-3 text-cream">
         <span className="text-sm text-faint">{t("doc.total")}</span>
         <motion.span
           key={total}

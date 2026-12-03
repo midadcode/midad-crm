@@ -28,7 +28,7 @@ export function IconButton({
                 'focus-ring inline-grid h-9 w-9 shrink-0 place-items-center rounded-lg transition-[background-color,color,transform] duration-150 active:scale-95 disabled:pointer-events-none disabled:opacity-50',
                 tone === 'ghost' && 'text-muted hover:bg-ink/[0.06] hover:text-ink',
                 tone === 'danger' && 'text-clay hover:bg-clay/10',
-                tone === 'solid' && 'bg-ink text-paper hover:bg-graphite-2',
+                tone === 'solid' && 'bg-ink text-paper hover:bg-ink/85',
                 className,
             )}
         >

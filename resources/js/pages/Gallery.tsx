@@ -308,7 +308,7 @@ export default function Gallery() {
             <Section title={c.generated}>
                 <p className="mb-4 max-w-2xl text-sm text-muted">{c.gDesc}</p>
                 <div className="grid gap-5 xl:grid-cols-[430px_1fr]">
-                    <pre dir="ltr" className="scroll-thin overflow-x-auto rounded-2xl bg-graphite p-5 text-start text-[11.5px] leading-relaxed text-paper/90">{snippet}</pre>
+                    <pre dir="ltr" className="scroll-thin overflow-x-auto rounded-2xl bg-graphite p-5 text-start text-[11.5px] leading-relaxed text-cream/90">{snippet}</pre>
                     <div className="min-w-0"><ResourceList config={products.config} embedded /></div>
                 </div>
             </Section>

@@ -12,6 +12,10 @@
                 try { lang = localStorage.getItem('midad.lang') || 'ar'; } catch (e) {}
                 document.documentElement.lang = lang;
                 document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+                var theme = null;
+                try { theme = localStorage.getItem('midad.theme'); } catch (e) {}
+                if (!theme) theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                document.documentElement.dataset.theme = theme;
             })();
         </script>
         {{viteReactRefresh}}
