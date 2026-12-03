@@ -71,6 +71,7 @@ export function DataTable<T extends { id: number }>({
     page,
     loading,
     href,
+    onRow,
     onPage,
     emptyText,
     emptyAction,
@@ -79,6 +80,7 @@ export function DataTable<T extends { id: number }>({
     page: Paginator<T> | null;
     loading: boolean;
     href?: (row: T) => string;
+    onRow?: (row: T) => void;
     onPage: (n: number) => void;
     emptyText: string;
     emptyAction?: ReactNode;
@@ -138,6 +140,10 @@ export function DataTable<T extends { id: number }>({
                                         <Link href={href(row)} className="focus-ring block rounded after:absolute after:inset-0">
                                             {c.cell(row)}
                                         </Link>
+                                    ) : i === 0 && onRow ? (
+                                        <button type="button" onClick={() => onRow(row)} className="focus-ring block w-full rounded text-start after:absolute after:inset-0">
+                                            {c.cell(row)}
+                                        </button>
                                     ) : (
                                         c.cell(row)
                                     )}

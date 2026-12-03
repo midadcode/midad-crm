@@ -15,9 +15,12 @@ import (
 	"app/handlers/csvex"
 	"app/handlers/deals"
 	"app/handlers/dealstages"
+	"app/handlers/invoices"
 	"app/handlers/pages"
 	"app/handlers/pipeline"
 	"app/handlers/pipelinestages"
+	"app/handlers/products"
+	"app/handlers/quotes"
 	"app/handlers/sessions"
 	"app/handlers/summary"
 	"app/handlers/tasks"
@@ -44,6 +47,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/companies/{company}", pages.Company)
 		route.Get("/activities", pages.Activities)
 		route.Get("/tasks", pages.Tasks)
+		route.Get("/products", pages.Products)
+		route.Get("/quotes", pages.Quotes)
+		route.Get("/quotes/{quote}", pages.Quote)
+		route.Get("/invoices", pages.Invoices)
+		route.Get("/invoices/{invoice}", pages.Invoice)
 
 		data(route.Prefix("/app-api").Name("app."))
 	})
@@ -88,4 +96,23 @@ func data(crm *routing.Router) {
 	remove.Resource("activities", routing.Resource{Destroy: activities.Destroy})
 	write.Post("/activities/{activity}/completion", activitycompletions.Store)
 	write.Delete("/activities/{activity}/completion", activitycompletions.Destroy)
+
+	crm.Resource("products", routing.Resource{Index: products.Index, Show: products.Show})
+	write.Resource("products", routing.Resource{Store: products.Store, Update: products.Update})
+	remove.Resource("products", routing.Resource{Destroy: products.Destroy})
+
+	crm.Resource("quotes", routing.Resource{Index: quotes.Index, Show: quotes.Show})
+	write.Resource("quotes", routing.Resource{Store: quotes.Store, Update: quotes.Update})
+	remove.Resource("quotes", routing.Resource{Destroy: quotes.Destroy})
+	write.Post("/quotes/{quote}/send", quotes.Send)
+	write.Post("/quotes/{quote}/accept", quotes.Accept)
+	write.Post("/quotes/{quote}/decline", quotes.Decline)
+	write.Post("/quotes/{quote}/invoice", invoices.FromQuote)
+
+	crm.Resource("invoices", routing.Resource{Index: invoices.Index, Show: invoices.Show})
+	write.Resource("invoices", routing.Resource{Store: invoices.Store, Update: invoices.Update})
+	remove.Resource("invoices", routing.Resource{Destroy: invoices.Destroy})
+	write.Post("/invoices/{invoice}/send", invoices.Send)
+	write.Post("/invoices/{invoice}/pay", invoices.Pay)
+	write.Post("/invoices/{invoice}/void", invoices.Void)
 }

@@ -8,11 +8,13 @@ export function Drawer({
     title,
     onClose,
     children,
+    wide,
 }: {
     open: boolean;
     title: string;
     onClose: () => void;
     children: ReactNode;
+    wide?: boolean;
 }) {
     const { dir, t } = useI18n();
 
@@ -44,7 +46,7 @@ export function Drawer({
                         role="dialog"
                         aria-modal="true"
                         aria-label={title}
-                        className="absolute inset-y-0 end-0 flex w-full max-w-[460px] flex-col bg-paper shadow-[0_0_60px_-10px_rgb(0_0_0/0.35)] max-md:inset-x-0 max-md:top-10 max-md:max-w-none max-md:rounded-t-3xl"
+                        className={`absolute inset-y-0 end-0 flex w-full ${wide ? 'max-w-[620px]' : 'max-w-[460px]'} flex-col bg-paper shadow-[0_0_60px_-10px_rgb(0_0_0/0.35)] max-md:inset-x-0 max-md:top-10 max-md:max-w-none max-md:rounded-t-3xl`}
                         initial={{ x: fromStart, opacity: 0.6 }}
                         animate={{ x: 0, opacity: 1 }}
                         exit={{ x: fromStart, opacity: 0.6 }}

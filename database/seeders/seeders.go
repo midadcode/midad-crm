@@ -158,6 +158,28 @@ func seedDemoData(ctx context.Context, stages map[string]models.PipelineStage, a
 		a.DueAt = &overdue
 		a.AssignedToID = &member.ID
 	})
+	if err != nil {
+		return err
+	}
 
-	return err
+	tracking, err := factories.Product.Create(ctx, func(p *models.Product) {
+		p.Sku, p.Name = "TRACK-PRO", "Fleet Tracking Pro"
+		p.PriceCents = 250000
+	})
+	if err != nil {
+		return err
+	}
+
+	quote := models.Quote{
+		Number: "Q-0001", CompanyID: &nile.ID, ContactID: &sara.ID, DealID: &rollout.ID,
+		Status: "sent", Currency: "EGP", TotalCents: 2 * tracking.PriceCents,
+	}
+	if err := model.Create(ctx, &quote); err != nil {
+		return err
+	}
+
+	return model.Create(ctx, &models.QuoteItem{
+		QuoteID: quote.ID, ProductID: &tracking.ID, Description: tracking.Name,
+		Quantity: 2, UnitPriceCents: tracking.PriceCents,
+	})
 }

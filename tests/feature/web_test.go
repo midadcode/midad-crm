@@ -95,3 +95,30 @@ func TestCsvExportIsAvailableToTheSessionAndImportIsGated(t *testing.T) {
 	client.ActingAs(&viewer).Get("/app-api/companies/export").AssertOK()
 	client.ActingAs(&viewer).PostJSON("/app-api/companies/import", nil).AssertForbidden()
 }
+
+func TestAQuoteGoesFromDraftToInvoiceThroughTheSession(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	viewer := client.Create(factories.User.State(func(_ *factory.Faker, u *models.User) { u.Role = models.RoleViewer }))
+	company := client.Create(factories.Company)
+
+	client.Get("/quotes").AssertRedirect("/login")
+	client.ActingAs(&user).Get("/quotes").AssertInertia("Quotes/Index")
+	client.ActingAs(&user).Get("/invoices").AssertInertia("Invoices/Index")
+	client.ActingAs(&user).Get("/products").AssertInertia("Products")
+
+	created := client.ActingAs(&user).PostJSON("/app-api/quotes", map[string]any{
+		"company_id": company.ID,
+		"items":      []map[string]any{{"description": "Setup", "quantity": 2, "unit_price_cents": 5000}},
+	}).AssertCreated().AssertJSONPath("data.total_cents", float64(10000))
+	_ = created
+
+	client.ActingAs(&viewer).GetJSON("/app-api/quotes").AssertOK()
+	client.ActingAs(&viewer).PostJSON("/app-api/quotes/1/send", nil).AssertForbidden()
+
+	client.ActingAs(&user).Get("/quotes/1").AssertInertia("Quotes/Show").AssertProp("id", 1)
+	client.ActingAs(&user).PostJSON("/app-api/quotes/1/send", nil).AssertOK()
+	client.ActingAs(&user).PostJSON("/app-api/quotes/1/accept", nil).AssertOK()
+	client.ActingAs(&user).PostJSON("/app-api/quotes/1/invoice", nil).AssertCreated()
+	client.ActingAs(&user).Get("/invoices/1").AssertInertia("Invoices/Show")
+}

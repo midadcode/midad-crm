@@ -9,9 +9,12 @@ import {
     LayoutDashboard,
     LogOut,
     ListTodo,
+    Package,
+    FileText,
+    Receipt,
     type LucideIcon,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Wordmark } from '@/components/Logo';
 import { Avatar, cx } from '@/components/ui';
 import { useI18n, type TKey } from '@/lib/i18n';
@@ -24,6 +27,9 @@ const items: Array<{ href: string; key: TKey; icon: LucideIcon; match: (p: strin
     { href: '/deals', key: 'nav.deals', icon: Handshake, match: (p) => p.startsWith('/deals') },
     { href: '/contacts', key: 'nav.contacts', icon: ContactIcon, match: (p) => p.startsWith('/contacts') },
     { href: '/companies', key: 'nav.companies', icon: Building2, match: (p) => p.startsWith('/companies') },
+    { href: '/products', key: 'nav.products', icon: Package, match: (p) => p.startsWith('/products') },
+    { href: '/quotes', key: 'nav.quotes', icon: FileText, match: (p) => p.startsWith('/quotes') },
+    { href: '/invoices', key: 'nav.invoices', icon: Receipt, match: (p) => p.startsWith('/invoices') },
     { href: '/tasks', key: 'nav.tasks', icon: ListTodo, match: (p) => p.startsWith('/tasks') },
     { href: '/activities', key: 'nav.activities', icon: CalendarCheck2, match: (p) => p.startsWith('/activities') },
 ];
@@ -48,6 +54,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     const { url, props } = usePage<Shared & Record<string, unknown>>();
     const { t } = useI18n();
     const path = url.split('?')[0];
+
+    useEffect(() => {
+        document.querySelector('nav [data-active]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+    }, [path]);
     const user = props.user;
 
     const signOut = () => router.post('/logout');
@@ -134,7 +144,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             </main>
 
             {/* mobile bottom bar */}
-            <nav className="fixed inset-x-3 bottom-3 z-40 flex items-center justify-between rounded-2xl bg-graphite p-1.5 shadow-[0_12px_32px_-8px_rgb(0_0_0/0.45)] md:hidden">
+            <nav className="fixed inset-x-3 bottom-3 z-40 flex items-center gap-0.5 overflow-x-auto rounded-2xl bg-graphite p-1.5 [scrollbar-width:none] shadow-[0_12px_32px_-8px_rgb(0_0_0/0.45)] md:hidden">
                 <LayoutGroup id="tabs">
                     {items.map(({ href, key, icon: Icon, match }) => {
                         const active = match(path);
@@ -143,8 +153,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                 key={href}
                                 href={href}
                                 aria-label={t(key)}
+                                data-active={active || undefined}
                                 className={cx(
-                                    'focus-ring relative flex h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-medium',
+                                    'focus-ring relative flex h-12 w-[62px] flex-none flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-medium',
                                     active ? 'text-ink' : 'text-faint',
                                 )}
                             >

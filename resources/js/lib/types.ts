@@ -93,3 +93,46 @@ export type Column = Stage & { deals_count: number; total_cents: number; deals: 
 export const fullName = (c: Pick<Contact, 'first_name' | 'last_name'>) => `${c.first_name} ${c.last_name}`.trim();
 
 export type Task = Activity & { overdue: boolean };
+
+export type Product = {
+    id: number;
+    sku: string;
+    name: string;
+    description: string | null;
+    price_cents: number;
+    currency: string;
+    active: boolean;
+};
+
+export type DocItem = {
+    id?: number;
+    product_id: number | null;
+    description: string;
+    quantity: number;
+    unit_price_cents: number;
+    product?: Product | null;
+};
+
+export type Quote = {
+    id: number;
+    number: string;
+    company_id: number | null;
+    contact_id: number | null;
+    deal_id: number | null;
+    status: 'draft' | 'sent' | 'accepted' | 'declined';
+    currency: string;
+    total_cents: number;
+    valid_until: string | null;
+    notes: string | null;
+    created_at: string;
+    company?: { id: number; name: string } | null;
+    contact?: { id: number; first_name: string; last_name: string } | null;
+    items?: DocItem[];
+};
+
+export type Invoice = Omit<Quote, 'status' | 'valid_until'> & {
+    status: 'draft' | 'sent' | 'paid' | 'void';
+    quote_id: number | null;
+    due_on: string | null;
+    paid_at: string | null;
+};

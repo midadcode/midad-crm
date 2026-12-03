@@ -46,3 +46,25 @@ func Company(r *web.Request) *web.Response {
 
 	return inertia.Render("Companies/Show", inertia.Props{"id": company.ID})
 }
+
+func Products(r *web.Request) *web.Response { return inertia.Render("Products") }
+func Quotes(r *web.Request) *web.Response   { return inertia.Render("Quotes/Index") }
+func Invoices(r *web.Request) *web.Response { return inertia.Render("Invoices/Index") }
+
+func Quote(r *web.Request) *web.Response {
+	quote, err := model.FromRoute[models.Quote](r, "quote")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Quotes/Show", inertia.Props{"id": quote.ID})
+}
+
+func Invoice(r *web.Request) *web.Response {
+	invoice, err := model.FromRoute[models.Invoice](r, "invoice")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Invoices/Show", inertia.Props{"id": invoice.ID})
+}
