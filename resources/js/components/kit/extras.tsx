@@ -1,11 +1,11 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { CalendarDays, Check, ChevronLeft, ChevronRight, FileText, Star, UploadCloud, X } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from '@inertiajs/react';
 import { Avatar, cx } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 
-const ease = [0.16, 1, 0.3, 1] as const;
+import { ease, useDismiss } from './shared';
 
 /* ---------- Breadcrumbs ---------- */
 
@@ -47,7 +47,7 @@ export function Stepper({ steps, current, onStep }: { steps: string[]; current: 
                     <li key={i} className="relative flex flex-1 flex-col items-center gap-2 text-center">
                         {i > 0 && (
                             <span className="absolute end-1/2 top-4 h-0.5 w-full -translate-y-1/2 bg-line" aria-hidden>
-                                <motion.span className="block h-full origin-[var(--o)] bg-ink" style={{ ['--o' as string]: 'left' }} initial={false} animate={{ scaleX: i <= current ? 1 : 0 }} transition={{ duration: 0.4, ease }} />
+                                <motion.span className="block h-full origin-left bg-ink rtl:origin-right" initial={false} animate={{ scaleX: i <= current ? 1 : 0 }} transition={{ duration: 0.4, ease }} />
                             </span>
                         )}
                         <button
@@ -202,19 +202,9 @@ export function Calendar({ value, onChange, min, max }: { value: Date | null; on
     );
 }
 
-function Popover({ open, onClose, trigger, children }: { open: boolean; onClose: () => void; trigger: ReactNode; children: ReactNode }) {
+export function Popover({ open, onClose, trigger, children }: { open: boolean; onClose: () => void; trigger: ReactNode; children: ReactNode }) {
     const ref = useRef<HTMLDivElement>(null);
-    useEffect(() => {
-        if (!open) return;
-        const down = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && onClose();
-        const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-        document.addEventListener('mousedown', down);
-        document.addEventListener('keydown', key);
-        return () => {
-            document.removeEventListener('mousedown', down);
-            document.removeEventListener('keydown', key);
-        };
-    }, [open, onClose]);
+    useDismiss(ref, open, onClose);
     return (
         <div ref={ref} className="relative">
             {trigger}

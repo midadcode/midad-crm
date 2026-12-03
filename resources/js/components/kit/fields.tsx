@@ -1,6 +1,7 @@
+import { useDismiss } from './shared';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, ChevronDown, X } from 'lucide-react';
-import { cloneElement, useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactElement, type ReactNode } from 'react';
+import { cloneElement, useId, useRef, useState, type InputHTMLAttributes, type ReactElement, type ReactNode } from 'react';
 import { cx } from '@/components/ui';
 
 export const inputClass =
@@ -24,8 +25,8 @@ export function Field({
     optional?: boolean;
     optionalLabel?: string;
     className?: string;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    children: ReactElement<any>;
+    /** One control. Field wires its id and aria attributes onto it. */
+    children: ReactElement<Record<string, unknown>>;
 }) {
     const id = useId();
     const note = `${id}-note`;
@@ -149,12 +150,7 @@ export function MultiSelect({
     const [open, setOpen] = useState(false);
     const box = useRef<HTMLDivElement>(null);
 
-    useEffect(() => {
-        if (!open) return;
-        const close = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
-        document.addEventListener('mousedown', close);
-        return () => document.removeEventListener('mousedown', close);
-    }, [open]);
+    useDismiss(box, open, () => setOpen(false));
 
     const toggle = (v: string) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
     const label = (v: string) => options.find((o) => o.value === v)?.label ?? v;

@@ -21,6 +21,8 @@ export type Column<T> = {
     sortKey?: string;
     /** Left out of the mobile card. */
     cardHide?: boolean;
+    /** Plain value for CSV export. Columns without one are skipped. */
+    exportValue?: (row: T) => string | number | null;
 };
 
 export type Sort = { key: string; dir: 'asc' | 'desc' };

@@ -9,7 +9,7 @@ import { products } from '@/resources/products';
 import {
     Avatar, Badge, Banner, Button, Card, Checkbox, Disclosure, EmptyState, ErrorState, Field, FormSection, IconButton,
     Confirm, FilterBar, Menu, Modal, MoneyInput, MultiSelect, SelectInput, TextArea, TextInput,
-    PageHeader, Progress, Breadcrumbs, Stepper, Rating, AvatarGroup, DatePicker, TimePicker, FileUpload, ColorPicker, BarChart, Sparkline, palette, ContextMenu, Combobox, TagInput, RichText, SortableList, KanbanBoard, SkeletonCard, SkeletonText, type ComboOption, RadioGroup, Skeleton, Spinner, Stat, StatusPill, Switch, Tabs, Tooltip,
+    PageHeader, Progress, Breadcrumbs, Stepper, Rating, AvatarGroup, DatePicker, TimePicker, FileUpload, ColorPicker, BarChart, Sparkline, palette, NumberStepper, Slider, OtpInput, PasswordInput, PhoneInput, DateRangePicker, ColumnsMenu, ExportButton, useVisibleColumns, type DateRange, ContextMenu, Combobox, TagInput, RichText, SortableList, KanbanBoard, SkeletonCard, SkeletonText, type ComboOption, RadioGroup, Skeleton, Spinner, Stat, StatusPill, Switch, Tabs, Tooltip,
 } from '@/components/kit';
 import { useI18n } from '@/lib/i18n';
 import { withLayout } from '@/layouts/AppLayout';
@@ -18,6 +18,46 @@ const x = {
     en: { sec: 'Dates, files and navigation', crumbs: ['Home', 'Customers', 'Nile Logistics'], steps: ['Details', 'Items', 'Review', 'Send'], date: 'Due date', datePh: 'Pick a date', time: 'Reminder time', up: 'Drop files here or click to browse', upH: 'PDF, PNG or XLSX up to 5 MB', rating: 'Account health', color: 'Pipeline colour', charts: 'Charts', months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'], team: 'Account team' },
     ar: { sec: 'التواريخ والملفات والتنقل', crumbs: ['الرئيسية', 'العملاء', 'النيل للوجستيات'], steps: ['البيانات', 'البنود', 'المراجعة', 'الإرسال'], date: 'تاريخ الاستحقاق', datePh: 'اختر تاريخاً', time: 'وقت التذكير', up: 'اسحب الملفات هنا أو اضغط للاختيار', upH: 'PDF أو PNG أو XLSX حتى ٥ ميجا', rating: 'صحة الحساب', color: 'لون المسار', charts: 'الرسوم البيانية', months: ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو'], team: 'فريق الحساب' },
 };
+
+const z = {
+    en: { sec: 'Forms, stage 9', phone: 'Mobile number', phoneP: '100 123 4567', qty: 'Quantity', disc: 'Discount', otp: 'Verification code', pass: 'New password', passP: 'At least 8 characters', lv: ['', 'Weak', 'Fair', 'Good', 'Strong'], range: 'Reporting period', rangeP: 'Select a range', wiz: 'Wizard steps', steps: ['Customer', 'Items', 'Review'], next: 'Next', back: 'Back', done: 'Done' },
+    ar: { sec: 'النماذج، المرحلة ٩', phone: 'رقم الموبايل', phoneP: '100 123 4567', qty: 'الكمية', disc: 'الخصم', otp: 'رمز التحقق', pass: 'كلمة مرور جديدة', passP: '٨ أحرف على الأقل', lv: ['', 'ضعيفة', 'متوسطة', 'جيدة', 'قوية'], range: 'فترة التقرير', rangeP: 'اختر فترة', wiz: 'خطوات المعالج', steps: ['العميل', 'البنود', 'المراجعة'], next: 'التالي', back: 'السابق', done: 'تم' },
+};
+
+function StageNine({ lang }: { lang: 'en' | 'ar' }) {
+    const k = z[lang];
+    const [phone, setPhone] = useState('+20100');
+    const [qty, setQty] = useState(3);
+    const [disc, setDisc] = useState(15);
+    const [otp, setOtp] = useState('42');
+    const [pw, setPw] = useState('Midad#2026x');
+    const [range, setRange] = useState<DateRange>({ from: null, to: null });
+    const [step, setStep] = useState(0);
+    return (
+        <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
+            <Card className="grid grid-cols-[minmax(0,1fr)] content-start gap-4 p-5">
+                <Field label={k.phone}><PhoneInput label={k.phone} value={phone} onChange={setPhone} placeholder={k.phoneP} /></Field>
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label={k.qty}><NumberStepper label={k.qty} value={qty} onChange={setQty} min={1} max={50} /></Field>
+                    <Field label={k.range}><DateRangePicker label={k.range} placeholder={k.rangeP} value={range} onChange={setRange} /></Field>
+                </div>
+                <Field label={k.disc}><Slider label={k.disc} value={disc} onChange={setDisc} max={50} format={(n) => `${n}%`} /></Field>
+            </Card>
+            <Card className="grid grid-cols-[minmax(0,1fr)] content-start gap-4 p-5">
+                <Field label={k.otp}><OtpInput label={k.otp} value={otp} onChange={setOtp} /></Field>
+                <Field label={k.pass}><PasswordInput label={k.pass} value={pw} onChange={setPw} placeholder={k.passP} levels={k.lv as [string, string, string, string, string]} /></Field>
+                <div>
+                    <p className="mb-3 text-[13px] text-muted">{k.wiz}</p>
+                    <Stepper steps={k.steps} current={step} onStep={setStep} />
+                    <div className="mt-4 flex justify-end gap-2">
+                        <Button variant="ghost" disabled={step === 0} onClick={() => setStep(step - 1)}>{k.back}</Button>
+                        <Button onClick={() => setStep(Math.min(3, step + 1))}>{step >= 2 ? k.done : k.next}</Button>
+                    </div>
+                </div>
+            </Card>
+        </div>
+    );
+}
 
 const y = {
     en: { sec: 'Advanced inputs and boards', ctx: 'Right click or long press this card', ctxA: 'Nile Logistics', ctxB: 'Last contacted 3 days ago', open: 'Open', dup: 'Duplicate', del: 'Delete', combo: 'Assign owner', comboPh: 'Search people', none: 'No match', tags: 'Tags', tagsPh: 'Type and press Enter', rich: 'Internal note', richPh: 'Write a note for the team', sort: 'Quote line order', drag: 'Drag to reorder', kanban: 'Kanban board', move: 'Move to', emptyCol: 'Drop a card here', drawers: 'Drawer sides', dStart: 'From start', dEnd: 'From end', dBottom: 'Bottom sheet', dTitle: 'Drawer', loaders: 'Skeleton loaders', badges: 'Badge variants', dot: 'With dot', outline: 'Outline', cols: ['New', 'Negotiation', 'Won'], items: ['Site survey', 'Annual contract', 'Fleet service', 'Pilot order'], lines: ['Freight, Cairo to Alexandria', 'Cold storage, 30 days', 'Customs paperwork', 'Insurance cover'], people: ['Sara Hassan', 'Omar Fathy', 'Mona Adel', 'Karim Naguib', 'Hala Samir'] },
@@ -37,8 +77,8 @@ function AdvancedDemo({ lang }: { lang: 'en' | 'ar' }) {
     const cols = [{ id: 'new', title: k.cols[0], tone: '#64748b' }, { id: 'neg', title: k.cols[1], tone: '#b45309' }, { id: 'won', title: k.cols[2], tone: '#4d7c0f' }];
     return (
         <>
-            <div className="grid gap-4 lg:grid-cols-2">
-                <Card className="grid content-start gap-4 p-5">
+            <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
+                <Card className="grid grid-cols-[minmax(0,1fr)] content-start gap-4 p-5">
                     <ContextMenu items={[{ label: k.open, icon: <Pencil size={15} />, onSelect: () => toast(k.open) }, { label: k.dup, icon: <Plus size={15} />, onSelect: () => toast(k.dup) }, { label: k.del, icon: <Trash2 size={15} />, danger: true, onSelect: () => toast(k.del) }]}>
                         <div className="rounded-xl border border-dashed border-line-strong p-4 text-sm">
                             <p className="font-semibold">{k.ctxA}</p>
@@ -50,7 +90,7 @@ function AdvancedDemo({ lang }: { lang: 'en' | 'ar' }) {
                     <Field label={k.tags}><TagInput label={k.tags} value={tg} onChange={setTg} placeholder={k.tagsPh} /></Field>
                     <Field label={k.rich}><RichText label={k.rich} value={note} onChange={setNote} placeholder={k.richPh} minHeight={96} /></Field>
                 </Card>
-                <Card className="grid content-start gap-5 p-5">
+                <Card className="grid grid-cols-[minmax(0,1fr)] content-start gap-5 p-5">
                     <div>
                         <p className="mb-2 text-[13px] text-muted">{k.sort}</p>
                         <SortableList items={order} onChange={setOrder} getKey={(o) => String(o.id)} dragLabel={k.drag} render={(o) => <span>{o.l}</span>} />
@@ -165,14 +205,19 @@ function TableDemo({ c, lang }: { c: (typeof copy)['en']; lang: 'en' | 'ar' }) {
     const last = Math.max(1, Math.ceil(filtered.length / per));
     const cur = Math.min(pageNo, last);
     const columns: Column<Row>[] = [
-        { header: c.tName, sortValue: (r) => r.name, cell: (r) => <span className="flex items-center gap-3 font-medium"><Avatar name={r.name} size={30} />{r.name}</span> },
-        { header: c.tCity, sortValue: (r) => r.city, cell: (r) => r.city },
+        { header: c.tName, exportValue: (r) => r.name, sortValue: (r) => r.name, cell: (r) => <span className="flex items-center gap-3 font-medium"><Avatar name={r.name} size={30} />{r.name}</span> },
+        { header: c.tCity, exportValue: (r) => r.city, sortValue: (r) => r.city, cell: (r) => r.city },
         { header: c.tStatus, cell: (r) => <Badge tone={tone[r.status]}>{label[r.status]}</Badge> },
-        { header: c.tTotal, align: 'end', sortValue: (r) => r.total, cell: (r) => <span className="tabular-nums">{money(r.total)}</span> },
+        { header: c.tTotal, align: 'end', exportValue: (r) => r.total / 100, sortValue: (r) => r.total, cell: (r) => <span className="tabular-nums">{money(r.total)}</span> },
         { header: '', align: 'end', cell: () => <Menu items={[{ label: c.tOpen, icon: <Pencil size={15} />, onSelect: () => {} }, { label: c.del, icon: <Trash2 size={15} />, danger: true, onSelect: () => {} }]} /> },
     ];
+    const cols = useVisibleColumns(columns);
     return (
         <>
+            <div className="mb-3 flex flex-wrap justify-end gap-2">
+                <ColumnsMenu columns={columns} hidden={cols.hidden} onChange={cols.setHidden} label={lang === 'ar' ? 'الأعمدة' : 'Columns'} />
+                <ExportButton label={lang === 'ar' ? 'تصدير CSV' : 'Export CSV'} filename="customers.csv" columns={columns} rows={filtered} />
+            </div>
             <FilterBar
                 search={q}
                 onSearch={(v) => { setQ(v); setPageNo(1); }}
@@ -183,7 +228,7 @@ function TableDemo({ c, lang }: { c: (typeof copy)['en']; lang: 'en' | 'ar' }) {
                 <SelectInput aria-label={c.tFilter} className="!h-10 !w-auto" value={status} onChange={(e) => { setStatus(e.target.value); setPageNo(1); }} options={[{ value: '', label: c.tFilter }, { value: 'customer', label: c.customer }, { value: 'prospect', label: c.prospect }, { value: 'lead', label: c.lead }]} />
             </FilterBar>
             <DataTable
-                columns={columns}
+                columns={cols.visible}
                 loading={false}
                 page={{ data: filtered.slice((cur - 1) * per, cur * per), current_page: cur, last_page: last, total: filtered.length }}
                 onPage={setPageNo}
@@ -340,7 +385,7 @@ export default function Gallery() {
             </Section>
 
             <Section title={c.controls}>
-                <div className="grid gap-4 lg:grid-cols-2">
+                <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
                     <Card className="grid gap-4 p-5">
                         <div className="flex items-center justify-between gap-4"><span className="text-sm">{c.notify}</span><Switch checked={on} onChange={setOn} label={c.notify} /></div>
                         <Checkbox checked={check} onChange={setCheck} label={c.agree} />
@@ -353,11 +398,11 @@ export default function Gallery() {
             </Section>
 
             <Section title={xc.sec}>
-                <div className="grid gap-4 lg:grid-cols-2">
-                    <Card className="grid content-start gap-5 p-5">
+                <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
+                    <Card className="grid grid-cols-[minmax(0,1fr)] content-start gap-5 p-5">
                         <Breadcrumbs items={[{ label: xc.crumbs[0], href: '/' }, { label: xc.crumbs[1], href: '/companies' }, { label: xc.crumbs[2] }]} />
                         <Stepper steps={xc.steps} current={step} onStep={setStep} />
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid gap-3 sm:grid-cols-2">
                             <Field label={xc.date}><DatePicker label={xc.date} placeholder={xc.datePh} value={date} onChange={setDate} /></Field>
                             <Field label={xc.time}><TimePicker label={xc.time} value={time} onChange={setTime} /></Field>
                         </div>
@@ -367,7 +412,7 @@ export default function Gallery() {
                         </div>
                         <div><p className="mb-2 text-[13px] text-muted">{xc.color}</p><ColorPicker label={xc.color} value={color} onChange={setColor} /></div>
                     </Card>
-                    <Card className="grid content-start gap-5 p-5">
+                    <Card className="grid grid-cols-[minmax(0,1fr)] content-start gap-5 p-5">
                         <FileUpload files={files} onChange={setFiles} title={xc.up} hint={xc.upH} maxBytes={5_000_000} />
                         <div>
                             <p className="mb-3 text-[13px] text-muted">{xc.charts}</p>
@@ -376,6 +421,10 @@ export default function Gallery() {
                         </div>
                     </Card>
                 </div>
+            </Section>
+
+            <Section title={z[lang].sec}>
+                <StageNine lang={lang} />
             </Section>
 
             <Section title={y[lang].sec}>

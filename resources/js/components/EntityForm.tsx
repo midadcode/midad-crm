@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError, api } from '@/lib/api';
 import { useI18n, type TKey } from '@/lib/i18n';
-import { Button, cx } from '@/components/ui';
+import { Button } from '@/components/ui';
 import { Lookup } from '@/components/Lookup';
 import { Field, FormSection, MoneyInput, SelectInput, TextArea, TextInput } from '@/components/kit/fields';
 import { useToast } from '@/components/Toast';

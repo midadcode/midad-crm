@@ -2,10 +2,8 @@ import { AnimatePresence, motion, Reorder, useDragControls } from 'motion/react'
 import { Bold, GripVertical, Italic, Link2, List, ListOrdered, Loader2, Search, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Skeleton, cx } from '@/components/ui';
-import { useI18n } from '@/lib/i18n';
 
-const ease = [0.16, 1, 0.3, 1] as const;
-const box = 'rounded-lg border border-line bg-card text-sm transition-colors focus-within:border-ink hover:border-line-strong';
+import { ease, fieldShell as box, useDismiss } from './shared';
 
 /* ---------- ContextMenu ---------- */
 
@@ -120,11 +118,7 @@ export function Combobox({
         return () => clearTimeout(h);
     }, [q, open, minChars, search]);
 
-    useEffect(() => {
-        const down = (e: MouseEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
-        document.addEventListener('mousedown', down);
-        return () => document.removeEventListener('mousedown', down);
-    }, []);
+    useDismiss(root, open, () => setOpen(false));
 
     const pick = (o: ComboOption) => {
         onChange(o);

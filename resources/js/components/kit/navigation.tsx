@@ -1,8 +1,9 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronLeft, ChevronRight, MoreHorizontal, Search, X } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { cx } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
+import { useDismiss } from './shared';
 import { IconButton } from './primitives';
 
 /* ---------- Pagination with page numbers ---------- */
@@ -159,17 +160,7 @@ export function Menu({ items, label }: { items: MenuItem[]; label?: string }) {
     const box = useRef<HTMLDivElement>(null);
     const visible = items.filter((i) => !i.hidden);
 
-    useEffect(() => {
-        if (!open) return;
-        const close = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
-        const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-        document.addEventListener('mousedown', close);
-        document.addEventListener('keydown', esc);
-        return () => {
-            document.removeEventListener('mousedown', close);
-            document.removeEventListener('keydown', esc);
-        };
-    }, [open]);
+    useDismiss(box, open, () => setOpen(false));
 
     if (visible.length === 0) return null;
     return (
