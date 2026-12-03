@@ -1,9 +1,10 @@
 import { Head } from '@inertiajs/react';
 import { Plus, Trash2, Pencil, Wallet, Users } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { DataTable, type Column } from '@/components/DataTable';
 import {
     Avatar, Badge, Banner, Button, Card, Checkbox, Disclosure, EmptyState, ErrorState, Field, FormSection, IconButton,
-    MoneyInput, MultiSelect, SelectInput, TextArea, TextInput,
+    FilterBar, Menu, MoneyInput, MultiSelect, SelectInput, TextArea, TextInput,
     PageHeader, Progress, RadioGroup, Skeleton, Spinner, Stat, StatusPill, Switch, Tabs, Tooltip,
 } from '@/components/kit';
 import { useI18n } from '@/lib/i18n';
@@ -13,7 +14,7 @@ const copy = {
     en: {
         title: 'Component library',
         subtitle: 'Every building block the CRM is composed from, in every state.',
-        forms: 'Form fields', fName: 'Company name', fNameH: 'As it appears on invoices.', fEmail: 'Billing email', fEmailE: 'Enter a valid email address.', fAmount: 'Credit limit', fTags: 'Tags', fTagsP: 'Choose tags', fNote: 'Notes', fStatus: 'Status', fSec: 'Billing', fSecD: 'Used on quotes and invoices.', fDis: 'Account ID', buttons: 'Buttons and actions', badges: 'Badges and status', stats: 'Stats', tabs: 'Tabs',
+        tables: 'Data table, filters and pagination', tSearch: 'Search customers', tName: 'Customer', tCity: 'City', tStatus: 'Status', tTotal: 'Billed', tBulk: 'Archive', tOpen: 'Open', tFilter: 'Status', forms: 'Form fields', fName: 'Company name', fNameH: 'As it appears on invoices.', fEmail: 'Billing email', fEmailE: 'Enter a valid email address.', fAmount: 'Credit limit', fTags: 'Tags', fTagsP: 'Choose tags', fNote: 'Notes', fStatus: 'Status', fSec: 'Billing', fSecD: 'Used on quotes and invoices.', fDis: 'Account ID', buttons: 'Buttons and actions', badges: 'Badges and status', stats: 'Stats', tabs: 'Tabs',
         feedback: 'Banners and feedback', states: 'Empty, error and loading', controls: 'Selection controls',
         save: 'Save', soft: 'Soft', ghost: 'Ghost', del: 'Delete', busy: 'Saving', add: 'New record', edit: 'Edit', remove: 'Remove',
         revenue: 'Revenue this month', open: 'Open deals', paid: 'paid vs last month', all: 'All', mine: 'Mine', won: 'Won',
@@ -28,7 +29,7 @@ const copy = {
     ar: {
         title: 'مكتبة المكوّنات',
         subtitle: 'كل اللبنات اللي بيتكوّن منها النظام، بكل حالاتها.',
-        forms: 'حقول النماذج', fName: 'اسم الشركة', fNameH: 'زي ما يظهر في الفواتير.', fEmail: 'بريد الفوترة', fEmailE: 'اكتب بريداً إلكترونياً صحيحاً.', fAmount: 'الحد الائتماني', fTags: 'الوسوم', fTagsP: 'اختر وسوماً', fNote: 'ملاحظات', fStatus: 'الحالة', fSec: 'الفوترة', fSecD: 'تُستخدم في عروض الأسعار والفواتير.', fDis: 'رقم الحساب', buttons: 'الأزرار والإجراءات', badges: 'الشارات والحالات', stats: 'المؤشرات', tabs: 'التبويبات',
+        tables: 'الجداول والفلاتر والتصفح', tSearch: 'ابحث في العملاء', tName: 'العميل', tCity: 'المدينة', tStatus: 'الحالة', tTotal: 'المفوتر', tBulk: 'أرشفة', tOpen: 'فتح', tFilter: 'الحالة', forms: 'حقول النماذج', fName: 'اسم الشركة', fNameH: 'زي ما يظهر في الفواتير.', fEmail: 'بريد الفوترة', fEmailE: 'اكتب بريداً إلكترونياً صحيحاً.', fAmount: 'الحد الائتماني', fTags: 'الوسوم', fTagsP: 'اختر وسوماً', fNote: 'ملاحظات', fStatus: 'الحالة', fSec: 'الفوترة', fSecD: 'تُستخدم في عروض الأسعار والفواتير.', fDis: 'رقم الحساب', buttons: 'الأزرار والإجراءات', badges: 'الشارات والحالات', stats: 'المؤشرات', tabs: 'التبويبات',
         feedback: 'التنبيهات والرسائل', states: 'الفارغ والخطأ والتحميل', controls: 'عناصر الاختيار',
         save: 'حفظ', soft: 'ثانوي', ghost: 'شفاف', del: 'حذف', busy: 'جارٍ الحفظ', add: 'سجل جديد', edit: 'تعديل', remove: 'إزالة',
         revenue: 'إيراد هذا الشهر', open: 'صفقات مفتوحة', paid: 'مقارنة بالشهر الماضي', all: 'الكل', mine: 'الخاصة بي', won: 'رابحة',
@@ -51,6 +52,63 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
     );
 }
 
+type Row = { id: number; name: string; city: string; status: 'customer' | 'prospect' | 'lead'; total: number };
+const names: Record<'en' | 'ar', string[]> = {
+    en: ['Nile Logistics', 'Delta Foods', 'Cairo Textile Mills', 'Alexandria Pharma', 'Red Sea Resorts', 'Giza Plastics', 'Suez Marine', 'Luxor Travel', 'Aswan Dates', 'Sinai Solar', 'Mansoura Dairy', 'Tanta Cotton'],
+    ar: ['النيل للوجستيات', 'دلتا للأغذية', 'مصانع القاهرة للنسيج', 'الإسكندرية للأدوية', 'منتجعات البحر الأحمر', 'الجيزة للبلاستيك', 'السويس البحرية', 'الأقصر للسياحة', 'تمور أسوان', 'سيناء للطاقة الشمسية', 'المنصورة للألبان', 'قطن طنطا'],
+};
+const cities: Record<'en' | 'ar', string[]> = { en: ['Cairo', 'Mansoura', 'Giza', 'Alexandria', 'Hurghada', 'Suez'], ar: ['القاهرة', 'المنصورة', 'الجيزة', 'الإسكندرية', 'الغردقة', 'السويس'] };
+
+function TableDemo({ c, lang }: { c: (typeof copy)['en']; lang: 'en' | 'ar' }) {
+    const { money } = useI18n();
+    const [q, setQ] = useState('');
+    const [status, setStatus] = useState<string>('');
+    const [pageNo, setPageNo] = useState(1);
+    const [sel, setSel] = useState<number[]>([]);
+    const all: Row[] = useMemo(
+        () => names[lang].map((n, i) => ({ id: i + 1, name: n, city: cities[lang][i % 6], status: (['customer', 'prospect', 'lead'] as const)[i % 3], total: (i * 37 + 12) * 1_450_00 })),
+        [lang],
+    );
+    const label = { customer: c.customer, prospect: c.prospect, lead: c.lead };
+    const tone = { customer: 'moss', prospect: 'teal', lead: 'slate' } as const;
+    const filtered = all.filter((r) => (!q || r.name.toLowerCase().includes(q.toLowerCase())) && (!status || r.status === status));
+    const per = 5;
+    const last = Math.max(1, Math.ceil(filtered.length / per));
+    const cur = Math.min(pageNo, last);
+    const columns: Column<Row>[] = [
+        { header: c.tName, sortValue: (r) => r.name, cell: (r) => <span className="flex items-center gap-3 font-medium"><Avatar name={r.name} size={30} />{r.name}</span> },
+        { header: c.tCity, sortValue: (r) => r.city, cell: (r) => r.city },
+        { header: c.tStatus, cell: (r) => <Badge tone={tone[r.status]}>{label[r.status]}</Badge> },
+        { header: c.tTotal, align: 'end', sortValue: (r) => r.total, cell: (r) => <span className="tabular-nums">{money(r.total)}</span> },
+        { header: '', align: 'end', cell: () => <Menu items={[{ label: c.tOpen, icon: <Pencil size={15} />, onSelect: () => {} }, { label: c.del, icon: <Trash2 size={15} />, danger: true, onSelect: () => {} }]} /> },
+    ];
+    return (
+        <>
+            <FilterBar
+                search={q}
+                onSearch={(v) => { setQ(v); setPageNo(1); }}
+                placeholder={c.tSearch}
+                active={status ? [{ key: 's', label: `${c.tFilter}: ${label[status as keyof typeof label]}`, onRemove: () => setStatus('') }] : []}
+                onClear={() => { setStatus(''); setQ(''); }}
+            >
+                <SelectInput aria-label={c.tFilter} className="!h-10 !w-auto" value={status} onChange={(e) => { setStatus(e.target.value); setPageNo(1); }} options={[{ value: '', label: c.tFilter }, { value: 'customer', label: c.customer }, { value: 'prospect', label: c.prospect }, { value: 'lead', label: c.lead }]} />
+            </FilterBar>
+            <DataTable
+                columns={columns}
+                loading={false}
+                page={{ data: filtered.slice((cur - 1) * per, cur * per), current_page: cur, last_page: last, total: filtered.length }}
+                onPage={setPageNo}
+                emptyTitle={c.emptyT}
+                emptyText={c.emptyX}
+                selectable
+                selected={sel}
+                onSelect={setSel}
+                bulkActions={() => <Button size="sm" variant="soft" className="!bg-paper/15 !text-paper hover:!bg-paper/25">{c.tBulk}</Button>}
+            />
+        </>
+    );
+}
+
 export default function Gallery() {
     const { lang, money, number } = useI18n();
     const c = copy[lang];
@@ -66,6 +124,10 @@ export default function Gallery() {
         <>
             <Head title={c.title} />
             <PageHeader title={c.title} subtitle={c.subtitle} />
+
+            <Section title={c.tables}>
+                <TableDemo c={c} lang={lang} />
+            </Section>
 
             <Section title={c.forms}>
                 <Card className="p-5">
