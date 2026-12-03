@@ -195,8 +195,239 @@ func seedDemoData(ctx context.Context, stages map[string]models.PipelineStage, a
 		return err
 	}
 
-	return model.Create(ctx, &models.QuoteItem{
+	if err := model.Create(ctx, &models.QuoteItem{
 		QuoteID: quote.ID, ProductID: &tracking.ID, Description: tracking.Name,
 		Quantity: 2, UnitPriceCents: tracking.PriceCents,
+	}); err != nil {
+		return err
+	}
+
+	return seedCommerceDemo(ctx, stages, now, admin, member, nile, delta, sara, omar)
+}
+
+// seedCommerceDemo fills the demo account with believable Egyptian businesses,
+// deals across the pipeline, and quotes and invoices in EGP, so the deployed
+// demo opens on a living dashboard instead of an empty shell.
+func seedCommerceDemo(ctx context.Context, stages map[string]models.PipelineStage, now time.Time, admin, member models.User, nile, delta models.Company, sara, omar models.Contact) error {
+	textile, err := factories.Company.Create(ctx, func(c *models.Company) {
+		c.Name = "Cairo Textile Mills"
+		c.Industry = new("Textiles")
+		c.City = new("Cairo")
+		c.Employees = new(int64(340))
+		c.OwnerID = &admin.ID
+	})
+	if err != nil {
+		return err
+	}
+
+	pharma, err := factories.Company.Create(ctx, func(c *models.Company) {
+		c.Name = "Alexandria Pharma Group"
+		c.Industry = new("Pharmaceuticals")
+		c.City = new("Alexandria")
+		c.Employees = new(int64(210))
+		c.OwnerID = &member.ID
+	})
+	if err != nil {
+		return err
+	}
+
+	resorts, err := factories.Company.Create(ctx, func(c *models.Company) {
+		c.Name = "Red Sea Resorts"
+		c.Industry = new("Hospitality")
+		c.City = new("Hurghada")
+		c.Employees = new(int64(85))
+		c.OwnerID = &admin.ID
+	})
+	if err != nil {
+		return err
+	}
+
+	mahmoud, err := factories.Contact.Create(ctx, func(c *models.Contact) {
+		c.CompanyID = &textile.ID
+		c.FirstName, c.LastName, c.Email = "Mahmoud", "El-Sayed", "mahmoud@cairotextile.example"
+		c.JobTitle = new("Procurement Manager")
+		c.Status = "prospect"
+		c.OwnerID = &admin.ID
+	})
+	if err != nil {
+		return err
+	}
+
+	dina, err := factories.Contact.Create(ctx, func(c *models.Contact) {
+		c.CompanyID = &pharma.ID
+		c.FirstName, c.LastName, c.Email = "Dina", "Abdelrahman", "dina@alexpharma.example"
+		c.JobTitle = new("Chief Financial Officer")
+		c.Status = "lead"
+		c.OwnerID = &member.ID
+	})
+	if err != nil {
+		return err
+	}
+
+	karim, err := factories.Contact.Create(ctx, func(c *models.Contact) {
+		c.CompanyID = &resorts.ID
+		c.FirstName, c.LastName, c.Email = "Karim", "Adel", "karim@redsearesorts.example"
+		c.JobTitle = new("General Manager")
+		c.Status = "customer"
+		c.OwnerID = &admin.ID
+	})
+	if err != nil {
+		return err
+	}
+
+	_, err = factories.Contact.Create(ctx, func(c *models.Contact) {
+		c.CompanyID = &nile.ID
+		c.FirstName, c.LastName, c.Email = "Youssef", "Naguib", "youssef@nilelogistics.example"
+		c.JobTitle = new("IT Director")
+		c.Status = "lead"
+		c.OwnerID = &member.ID
+	})
+	if err != nil {
+		return err
+	}
+
+	pilot, err := factories.Deal.Create(ctx, func(d *models.Deal) {
+		d.Title = "Warehouse automation pilot"
+		d.CompanyID, d.ContactID = &textile.ID, &mahmoud.ID
+		d.PipelineStageID = stages["Qualified"].ID
+		d.AmountCents = 78000000 // 780,000 EGP
+	})
+	if err != nil {
+		return err
+	}
+
+	_, err = factories.Deal.Create(ctx, func(d *models.Deal) {
+		d.Title = "Inventory system integration"
+		d.CompanyID, d.ContactID = &pharma.ID, &dina.ID
+		d.PipelineStageID = stages["Lead"].ID
+		d.AmountCents = 32000000 // 320,000 EGP
+	})
+	if err != nil {
+		return err
+	}
+
+	renewal, err := factories.Deal.Create(ctx, func(d *models.Deal) {
+		d.Title = "Booking platform renewal"
+		d.CompanyID, d.ContactID = &resorts.ID, &karim.ID
+		d.PipelineStageID = stages["Negotiation"].ID
+		d.AmountCents = 56000000 // 560,000 EGP
+	})
+	if err != nil {
+		return err
+	}
+
+	_, err = factories.Deal.Create(ctx, func(d *models.Deal) {
+		d.Title = "Cold-chain monitoring"
+		d.CompanyID, d.ContactID = &delta.ID, &omar.ID
+		d.PipelineStageID = stages["Lost"].ID
+		d.AmountCents = 15000000 // 150,000 EGP
+		d.ClosedAt = &now
+	})
+	if err != nil {
+		return err
+	}
+
+	today := now.Add(3 * time.Hour)
+	_, err = factories.Activity.Create(ctx, func(a *models.Activity) {
+		a.Kind, a.Subject = "task", "Prepare the warehouse pilot demo"
+		a.DealID, a.ContactID, a.CompanyID = &pilot.ID, &mahmoud.ID, &textile.ID
+		a.DueAt = &today
+		a.AssignedToID = &admin.ID
+	})
+	if err != nil {
+		return err
+	}
+
+	nextWeek := now.Add(5 * 24 * time.Hour)
+	_, err = factories.Activity.Create(ctx, func(a *models.Activity) {
+		a.Kind, a.Subject = "meeting", "Quarterly review with Karim"
+		a.DealID, a.ContactID, a.CompanyID = &renewal.ID, &karim.ID, &resorts.ID
+		a.DueAt = &nextWeek
+		a.AssignedToID = &member.ID
+	})
+	if err != nil {
+		return err
+	}
+
+	yesterday := now.Add(-26 * time.Hour)
+	_, err = factories.Activity.Create(ctx, func(a *models.Activity) {
+		a.Kind, a.Subject = "task", "Send the onboarding pack to Delta Foods"
+		a.ContactID, a.CompanyID = &omar.ID, &delta.ID
+		a.DueAt = &yesterday
+		a.CompletedAt = &yesterday
+		a.AssignedToID = &member.ID
+	})
+	if err != nil {
+		return err
+	}
+
+	support, err := factories.Product.Create(ctx, func(p *models.Product) {
+		p.Sku, p.Name = "SUP-ANNUAL", "Annual Support Plan"
+		p.PriceCents = 6000000 // 60,000 EGP
+	})
+	if err != nil {
+		return err
+	}
+
+	setup, err := factories.Product.Create(ctx, func(p *models.Product) {
+		p.Sku, p.Name = "WMS-SETUP", "Warehouse Setup & Integration"
+		p.PriceCents = 18000000 // 180,000 EGP
+	})
+	if err != nil {
+		return err
+	}
+
+	validUntil := date.Of(now.Add(14 * 24 * time.Hour))
+	draft := models.Quote{
+		Number: "Q-0002", CompanyID: &resorts.ID, ContactID: &karim.ID, DealID: &renewal.ID,
+		Status: "draft", Currency: "EGP", ValidUntil: &validUntil,
+		TotalCents: support.PriceCents + setup.PriceCents,
+	}
+	if err := model.Create(ctx, &draft); err != nil {
+		return err
+	}
+	if err := model.Create(ctx, &models.QuoteItem{
+		QuoteID: draft.ID, ProductID: &support.ID, Description: support.Name,
+		Quantity: 1, UnitPriceCents: support.PriceCents,
+	}); err != nil {
+		return err
+	}
+	if err := model.Create(ctx, &models.QuoteItem{
+		QuoteID: draft.ID, ProductID: &setup.ID, Description: setup.Name,
+		Quantity: 1, UnitPriceCents: setup.PriceCents,
+	}); err != nil {
+		return err
+	}
+
+	paidOn := now.Add(-3 * 24 * time.Hour)
+	paidDue := date.Of(paidOn)
+	paid := models.Invoice{
+		Number: "INV-0001", CompanyID: &delta.ID, ContactID: &omar.ID,
+		Status: "paid", Currency: "EGP", TotalCents: 2 * support.PriceCents,
+		DueOn: &paidDue, PaidAt: &paidOn,
+	}
+	if err := model.Create(ctx, &paid); err != nil {
+		return err
+	}
+	if err := model.Create(ctx, &models.InvoiceItem{
+		InvoiceID: paid.ID, ProductID: &support.ID, Description: support.Name,
+		Quantity: 2, UnitPriceCents: support.PriceCents,
+	}); err != nil {
+		return err
+	}
+
+	sentDue := date.Of(now.Add(14 * 24 * time.Hour))
+	sent := models.Invoice{
+		Number: "INV-0002", CompanyID: &nile.ID, ContactID: &sara.ID,
+		Status: "sent", Currency: "EGP", TotalCents: setup.PriceCents,
+		DueOn: &sentDue,
+	}
+	if err := model.Create(ctx, &sent); err != nil {
+		return err
+	}
+
+	return model.Create(ctx, &models.InvoiceItem{
+		InvoiceID: sent.ID, ProductID: &setup.ID, Description: setup.Name,
+		Quantity: 1, UnitPriceCents: setup.PriceCents,
 	})
 }
