@@ -4,6 +4,8 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { DataTable, type Column } from '@/components/DataTable';
 import { Drawer } from '@/components/Drawer';
 import { useToast } from '@/components/Toast';
+import { ResourceList } from '@/components/kit/resource';
+import { products } from '@/resources/products';
 import {
     Avatar, Badge, Banner, Button, Card, Checkbox, Disclosure, EmptyState, ErrorState, Field, FormSection, IconButton,
     Confirm, FilterBar, Menu, Modal, MoneyInput, MultiSelect, SelectInput, TextArea, TextInput,
@@ -16,7 +18,7 @@ const copy = {
     en: {
         title: 'Component library',
         subtitle: 'Every building block the CRM is composed from, in every state.',
-        overlays: 'Dialogs, drawers and toasts', oModal: 'Open dialog', oConfirm: 'Delete record', oDrawer: 'Open drawer', oToast: 'Toast', oUndo: 'Toast with undo', oWarn: 'Warning toast', mT: 'Send quote to customer', mD: 'The customer gets a link to review and accept it.', mB: 'We will email Nile Logistics at billing@nile.example. You can still void the quote afterwards.', cT: 'Delete this contact?', cX: 'Sara Hassan and her activity history will be removed. This cannot be undone.', toastOk: 'Quote sent', toastUndo: 'Contact archived', toastWarn: 'Three tasks are overdue', tables: 'Data table, filters and pagination', tSearch: 'Search customers', tName: 'Customer', tCity: 'City', tStatus: 'Status', tTotal: 'Billed', tBulk: 'Archive', tOpen: 'Open', tFilter: 'Status', forms: 'Form fields', fName: 'Company name', fNameH: 'As it appears on invoices.', fEmail: 'Billing email', fEmailE: 'Enter a valid email address.', fAmount: 'Credit limit', fTags: 'Tags', fTagsP: 'Choose tags', fNote: 'Notes', fStatus: 'Status', fSec: 'Billing', fSecD: 'Used on quotes and invoices.', fDis: 'Account ID', buttons: 'Buttons and actions', badges: 'Badges and status', stats: 'Stats', tabs: 'Tabs',
+        generated: 'Generated from one config', gDesc: 'This whole list, with its filter, search, create and edit drawer, row menu, delete and bulk delete, is produced by the config on the left. A new module is a config object.', overlays: 'Dialogs, drawers and toasts', oModal: 'Open dialog', oConfirm: 'Delete record', oDrawer: 'Open drawer', oToast: 'Toast', oUndo: 'Toast with undo', oWarn: 'Warning toast', mT: 'Send quote to customer', mD: 'The customer gets a link to review and accept it.', mB: 'We will email Nile Logistics at billing@nile.example. You can still void the quote afterwards.', cT: 'Delete this contact?', cX: 'Sara Hassan and her activity history will be removed. This cannot be undone.', toastOk: 'Quote sent', toastUndo: 'Contact archived', toastWarn: 'Three tasks are overdue', tables: 'Data table, filters and pagination', tSearch: 'Search customers', tName: 'Customer', tCity: 'City', tStatus: 'Status', tTotal: 'Billed', tBulk: 'Archive', tOpen: 'Open', tFilter: 'Status', forms: 'Form fields', fName: 'Company name', fNameH: 'As it appears on invoices.', fEmail: 'Billing email', fEmailE: 'Enter a valid email address.', fAmount: 'Credit limit', fTags: 'Tags', fTagsP: 'Choose tags', fNote: 'Notes', fStatus: 'Status', fSec: 'Billing', fSecD: 'Used on quotes and invoices.', fDis: 'Account ID', buttons: 'Buttons and actions', badges: 'Badges and status', stats: 'Stats', tabs: 'Tabs',
         feedback: 'Banners and feedback', states: 'Empty, error and loading', controls: 'Selection controls',
         save: 'Save', soft: 'Soft', ghost: 'Ghost', del: 'Delete', busy: 'Saving', add: 'New record', edit: 'Edit', remove: 'Remove',
         revenue: 'Revenue this month', open: 'Open deals', paid: 'paid vs last month', all: 'All', mine: 'Mine', won: 'Won',
@@ -31,7 +33,7 @@ const copy = {
     ar: {
         title: 'مكتبة المكوّنات',
         subtitle: 'كل اللبنات اللي بيتكوّن منها النظام، بكل حالاتها.',
-        overlays: 'النوافذ والأدراج والإشعارات', oModal: 'فتح نافذة', oConfirm: 'حذف سجل', oDrawer: 'فتح درج', oToast: 'إشعار', oUndo: 'إشعار مع تراجع', oWarn: 'إشعار تحذير', mT: 'إرسال عرض السعر للعميل', mD: 'العميل هيستلم رابط يراجع بيه العرض ويقبله.', mB: 'هنبعت إيميل لـ النيل للوجستيات على billing@nile.example. تقدر تلغي العرض بعد كده.', cT: 'حذف جهة الاتصال دي؟', cX: 'سارة حسن وسجل أنشطتها هيتحذفوا. مفيش رجوع.', toastOk: 'اتبعت عرض السعر', toastUndo: 'اتأرشفت جهة الاتصال', toastWarn: 'فيه ثلاث مهام متأخرة', tables: 'الجداول والفلاتر والتصفح', tSearch: 'ابحث في العملاء', tName: 'العميل', tCity: 'المدينة', tStatus: 'الحالة', tTotal: 'المفوتر', tBulk: 'أرشفة', tOpen: 'فتح', tFilter: 'الحالة', forms: 'حقول النماذج', fName: 'اسم الشركة', fNameH: 'زي ما يظهر في الفواتير.', fEmail: 'بريد الفوترة', fEmailE: 'اكتب بريداً إلكترونياً صحيحاً.', fAmount: 'الحد الائتماني', fTags: 'الوسوم', fTagsP: 'اختر وسوماً', fNote: 'ملاحظات', fStatus: 'الحالة', fSec: 'الفوترة', fSecD: 'تُستخدم في عروض الأسعار والفواتير.', fDis: 'رقم الحساب', buttons: 'الأزرار والإجراءات', badges: 'الشارات والحالات', stats: 'المؤشرات', tabs: 'التبويبات',
+        generated: 'مولّدة من إعداد واحد', gDesc: 'القائمة دي كلها، بالفلتر والبحث ودرج الإضافة والتعديل وقائمة الصف والحذف والحذف الجماعي، متولدة من الإعداد اللي على الشمال. أي موديول جديد هو ملف إعداد.', overlays: 'النوافذ والأدراج والإشعارات', oModal: 'فتح نافذة', oConfirm: 'حذف سجل', oDrawer: 'فتح درج', oToast: 'إشعار', oUndo: 'إشعار مع تراجع', oWarn: 'إشعار تحذير', mT: 'إرسال عرض السعر للعميل', mD: 'العميل هيستلم رابط يراجع بيه العرض ويقبله.', mB: 'هنبعت إيميل لـ النيل للوجستيات على billing@nile.example. تقدر تلغي العرض بعد كده.', cT: 'حذف جهة الاتصال دي؟', cX: 'سارة حسن وسجل أنشطتها هيتحذفوا. مفيش رجوع.', toastOk: 'اتبعت عرض السعر', toastUndo: 'اتأرشفت جهة الاتصال', toastWarn: 'فيه ثلاث مهام متأخرة', tables: 'الجداول والفلاتر والتصفح', tSearch: 'ابحث في العملاء', tName: 'العميل', tCity: 'المدينة', tStatus: 'الحالة', tTotal: 'المفوتر', tBulk: 'أرشفة', tOpen: 'فتح', tFilter: 'الحالة', forms: 'حقول النماذج', fName: 'اسم الشركة', fNameH: 'زي ما يظهر في الفواتير.', fEmail: 'بريد الفوترة', fEmailE: 'اكتب بريداً إلكترونياً صحيحاً.', fAmount: 'الحد الائتماني', fTags: 'الوسوم', fTagsP: 'اختر وسوماً', fNote: 'ملاحظات', fStatus: 'الحالة', fSec: 'الفوترة', fSecD: 'تُستخدم في عروض الأسعار والفواتير.', fDis: 'رقم الحساب', buttons: 'الأزرار والإجراءات', badges: 'الشارات والحالات', stats: 'المؤشرات', tabs: 'التبويبات',
         feedback: 'التنبيهات والرسائل', states: 'الفارغ والخطأ والتحميل', controls: 'عناصر الاختيار',
         save: 'حفظ', soft: 'ثانوي', ghost: 'شفاف', del: 'حذف', busy: 'جارٍ الحفظ', add: 'سجل جديد', edit: 'تعديل', remove: 'إزالة',
         revenue: 'إيراد هذا الشهر', open: 'صفقات مفتوحة', paid: 'مقارنة بالشهر الماضي', all: 'الكل', mine: 'الخاصة بي', won: 'رابحة',
@@ -53,6 +55,23 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
         </section>
     );
 }
+
+const snippet = `export const products = defineResource<Product>({
+  key: 'products',
+  endpoint: '/products',
+  title: 'products.title',
+  filters: [{ kind: 'segmented', param: 'active', ... }],
+  columns: ({ t, money }) => [
+    { header: t('products.name'), cell: (p) => p.name },
+    { header: t('products.price'), sortValue: (p) => p.price_cents,
+      cell: (p) => money(p.price_cents, p.currency) },
+  ],
+  fields: () => [
+    { name: 'sku',   type: 'text',  required: true, half: true },
+    { name: 'price', type: 'money', required: true, half: true },
+    { name: 'active', type: 'select', options: [...] },
+  ],
+});`;
 
 type Row = { id: number; name: string; city: string; status: 'customer' | 'prospect' | 'lead'; total: number };
 const names: Record<'en' | 'ar', string[]> = {
@@ -130,6 +149,14 @@ export default function Gallery() {
         <>
             <Head title={c.title} />
             <PageHeader title={c.title} subtitle={c.subtitle} />
+
+            <Section title={c.generated}>
+                <p className="mb-4 max-w-2xl text-sm text-muted">{c.gDesc}</p>
+                <div className="grid gap-5 xl:grid-cols-[430px_1fr]">
+                    <pre dir="ltr" className="scroll-thin overflow-x-auto rounded-2xl bg-graphite p-5 text-start text-[11.5px] leading-relaxed text-paper/90">{snippet}</pre>
+                    <div className="min-w-0"><ResourceList config={products.config} embedded /></div>
+                </div>
+            </Section>
 
             <Section title={c.overlays}>
                 <Card className="flex flex-wrap items-center gap-3 p-5">
