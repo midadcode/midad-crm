@@ -40,7 +40,7 @@ export function DocList({ kind }: { kind: Kind }) {
     const { data, loading, reload } = useApi<Paginator<Doc>>(`/${kind}${qs({ status, page: page > 1 ? page : null })}`);
 
     const columns: Column<Doc>[] = [
-        { header: t('doc.number'), cell: (d) => <span className="font-medium tabular-nums" dir="ltr">{d.number}</span> },
+        { header: t('doc.number'), cell: (d) => <span className="whitespace-nowrap font-medium tabular-nums" dir="ltr">{d.number}</span> },
         { header: t('doc.client'), cell: (d) => clientName(d) ?? <span className="text-faint">—</span> },
         {
             header: quote ? t('quotes.validUntil') : t('invoices.dueOn'),
