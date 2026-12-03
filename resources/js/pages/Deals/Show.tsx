@@ -1,13 +1,11 @@
 import { Head, Link } from '@inertiajs/react';
-import { motion } from 'motion/react';
-import { Check, Plus } from 'lucide-react';
 import { useState } from 'react';
-import { ActivityRow } from '@/components/ActivityRow';
 import { Drawer } from '@/components/Drawer';
 import { ActivityForm, DealForm } from '@/components/forms';
-import { BackLink, Field, RecordActions } from '@/components/RecordBits';
+import { KeyFields, StageBar } from '@/components/kit';
+import { ActivityList, BackLink, RecordActions, RecordSkeleton, useToggleActivity } from '@/components/RecordBits';
 import { useToast } from '@/components/Toast';
-import { Badge, Button, Card, Empty, Skeleton, cx, stageColor, stageTone } from '@/components/ui';
+import { Badge, Card, stageTone } from '@/components/ui';
 import { ApiError, api, useApi } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { fullName, type Deal, type Stage } from '@/lib/types';
@@ -19,44 +17,27 @@ export default function Show({ id }: { id: number }) {
     const deal = useApi<{ data: Deal }>(`/deals/${id}`);
     const stages = useApi<{ data: Stage[] }>('/pipeline-stages');
     const [editing, setEditing] = useState(false);
-    const [logging, setLogging] = useState<'new' | null>(null);
-    const [moving, setMoving] = useState<number | null>(null);
+    const [logging, setLogging] = useState(false);
 
     const d = deal.data?.data;
     const list = stages.data?.data ?? [];
-    const currentIndex = list.findIndex((s) => s.id === d?.pipeline_stage_id);
 
-    const move = async (target: Stage) => {
-        if (!d || target.id === d.pipeline_stage_id) return;
-        setMoving(target.id);
+    const move = async (id: string) => {
+        const target = list.find((s) => String(s.id) === id);
+        if (!d || !target || target.id === d.pipeline_stage_id) return;
         try {
             await api('PUT', `/deals/${d.id}/stage`, { pipeline_stage_id: target.id });
             toast(`${t('pipeline.moved')} ${stage(target.name)}`);
             await deal.reload();
         } catch (error) {
             if (!(error instanceof ApiError) || error.status !== 401) toast(t('pipeline.moveFailed'), 'bad');
-        } finally {
-            setMoving(null);
         }
     };
 
-    const toggle = async (a: { id: number; completed_at: string | null }) => {
-        try {
-            await api(a.completed_at ? 'DELETE' : 'POST', `/activities/${a.id}/completion`);
-            await deal.reload();
-        } catch {
-            toast(t('common.error'), 'bad');
-        }
-    };
+    const toggle = useToggleActivity(deal.reload);
 
     if (!d) {
-        return (
-            <>
-                <Head title={t('nav.deals')} />
-                <Skeleton className="mb-6 h-10 w-72" />
-                <Skeleton className="h-64 rounded-2xl" />
-            </>
-        );
+        return <RecordSkeleton />;
     }
 
     const timeline = [...(d.activities ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at));
@@ -82,39 +63,13 @@ export default function Show({ id }: { id: number }) {
                 </div>
             </div>
 
-            {/* stage stepper */}
             <Card className="mb-4 p-4 md:p-5">
-                <ol className="scroll-thin -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
-                    {list.map((s, i) => {
-                        const active = s.id === d.pipeline_stage_id;
-                        const passed = currentIndex >= 0 && i < currentIndex && s.kind === 'open';
-                        return (
-                            <li key={s.id} className="min-w-[104px] flex-1">
-                                <button
-                                    onClick={() => move(s)}
-                                    disabled={moving !== null}
-                                    className={cx(
-                                        'focus-ring relative flex h-11 w-full items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] font-medium transition-colors',
-                                        active ? 'text-white' : passed ? 'bg-ink/[0.07] text-ink' : 'bg-ink/[0.035] text-muted hover:bg-ink/[0.08] hover:text-ink',
-                                    )}
-                                >
-                                    {active && (
-                                        <motion.span
-                                            layoutId="deal-stage"
-                                            className="absolute inset-0 rounded-lg"
-                                            style={{ background: stageColor(s.kind, s.position) }}
-                                            transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-                                        />
-                                    )}
-                                    <span className="relative flex items-center gap-1.5">
-                                        {passed && <Check size={13} strokeWidth={3} />}
-                                        {stage(s.name)}
-                                    </span>
-                                </button>
-                            </li>
-                        );
-                    })}
-                </ol>
+                <StageBar
+                    label={t('deals.stage')}
+                    stages={list.map((s) => ({ id: String(s.id), label: stage(s.name) }))}
+                    current={String(d.pipeline_stage_id)}
+                    onChange={move}
+                />
             </Card>
 
             <div className="grid gap-4 lg:grid-cols-[1fr_1.15fr]">
@@ -122,19 +77,17 @@ export default function Show({ id }: { id: number }) {
                     <p className="font-display text-[40px] leading-none tracking-tight tabular-nums [html[lang=ar]_&]:font-sans [html[lang=ar]_&]:text-[32px] [html[lang=ar]_&]:font-semibold">
                         {money(d.amount_cents, d.currency)}
                     </p>
-                    <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-5">
-                        <Field label={t('deals.contact')}>
-                            {d.contact && (
-                                <Link href={`/contacts/${d.contact.id}`} className="focus-ring rounded underline decoration-line-strong underline-offset-2 hover:decoration-ink">
-                                    {fullName(d.contact)}
-                                </Link>
-                            )}
-                        </Field>
-                        <Field label={t('deals.expectedClose')}>{d.expected_close_on ? date(d.expected_close_on) : null}</Field>
-                        <Field label={t('deals.closedOn')}>{d.closed_at ? date(d.closed_at) : null}</Field>
-                        <Field label={t('common.created')}>{date(d.created_at)}</Field>
-                        {d.stage && <Field label={t('common.probability')}>{d.stage.probability}%</Field>}
-                    </dl>
+                    <div className="mt-6">
+                        <KeyFields
+                            items={[
+                                { label: t('deals.contact'), value: d.contact ? <Link href={`/contacts/${d.contact.id}`} className="focus-ring rounded underline decoration-line-strong underline-offset-2 hover:decoration-ink">{fullName(d.contact)}</Link> : '-' },
+                                { label: t('deals.expectedClose'), value: d.expected_close_on ? date(d.expected_close_on) : '-' },
+                                { label: t('deals.closedOn'), value: d.closed_at ? date(d.closed_at) : '-' },
+                                { label: t('common.created'), value: date(d.created_at) },
+                                ...(d.stage ? [{ label: t('common.probability'), value: `${d.stage.probability}%` }] : []),
+                            ]}
+                        />
+                    </div>
                     {d.notes && (
                         <div className="mt-6 border-t border-line pt-4">
                             <p className="text-xs text-muted">{t('deals.notes')}</p>
@@ -144,24 +97,8 @@ export default function Show({ id }: { id: number }) {
                 </Card>
 
                 <Card className="p-5 md:p-6">
-                    <div className="flex items-center justify-between">
-                        <h2 className="text-[15px] font-semibold">{t('deals.timeline')}</h2>
-                        <Button size="sm" variant="soft" onClick={() => setLogging('new')}>
-                            <Plus size={14} />
-                            {t('activities.new')}
-                        </Button>
-                    </div>
-                    {timeline.length === 0 ? (
-                        <Empty text={t('deals.noTimeline')} />
-                    ) : (
-                        <div className="relative mt-2">
-                            <div className="divide-y divide-line">
-                                {timeline.map((a) => (
-                                    <ActivityRow key={a.id} activity={a} onToggle={toggle} linked={false} />
-                                ))}
-                            </div>
-                        </div>
-                    )}
+                    <h2 className="mb-3 text-[15px] font-semibold">{t('deals.timeline')}</h2>
+                    <ActivityList items={timeline} onToggle={toggle} onLog={() => setLogging(true)} linked={false} />
                 </Card>
             </div>
 
@@ -175,13 +112,13 @@ export default function Show({ id }: { id: number }) {
                     }}
                 />
             </Drawer>
-            <Drawer open={logging !== null} title={t('activities.new')} onClose={() => setLogging(null)}>
+            <Drawer open={logging} title={t('activities.new')} onClose={() => setLogging(false)}>
                 {logging && (
                     <ActivityForm
                         initial={{ deal_id: d.id, contact_id: d.contact_id, company_id: d.company_id }}
-                        onCancel={() => setLogging(null)}
+                        onCancel={() => setLogging(false)}
                         onDone={() => {
-                            setLogging(null);
+                            setLogging(false);
                             void deal.reload();
                         }}
                     />

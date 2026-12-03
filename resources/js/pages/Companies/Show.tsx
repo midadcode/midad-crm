@@ -1,44 +1,29 @@
 import { Head, Link } from '@inertiajs/react';
-import { Globe, Phone, Plus } from 'lucide-react';
+import { Globe, Phone } from 'lucide-react';
 import { useState } from 'react';
-import { ActivityRow } from '@/components/ActivityRow';
 import { Drawer } from '@/components/Drawer';
 import { ActivityForm, CompanyForm } from '@/components/forms';
 import { EmptyState, KeyFields, RelatedTabs } from '@/components/kit';
-import { BackLink, RecordActions } from '@/components/RecordBits';
-import { useToast } from '@/components/Toast';
-import { Avatar, Badge, Button, Card, Skeleton, stageTone } from '@/components/ui';
-import { api, useApi, type Paginator } from '@/lib/api';
+import { ActivityList, BackLink, DealRows, RecordActions, RecordSkeleton, useToggleActivity } from '@/components/RecordBits';
+import { Avatar, Badge, Card } from '@/components/ui';
+import { useApi, type Paginator } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { fullName, type Activity, type Company, type Deal } from '@/lib/types';
 import { withLayout } from '@/layouts/AppLayout';
 import { statusTone } from '../Contacts/Index';
 
 export default function Show({ id }: { id: number }) {
-    const { t, money, number, stage } = useI18n();
-    const toast = useToast();
+    const { t, number } = useI18n();
     const company = useApi<{ data: Company }>(`/companies/${id}`);
     const activities = useApi<Paginator<Activity>>(`/activities?company_id=${id}`);
     const [editing, setEditing] = useState(false);
     const [logging, setLogging] = useState(false);
     const c = company.data?.data;
 
-    const toggle = async (a: Activity) => {
-        try {
-            await api(a.completed_at ? 'DELETE' : 'POST', `/activities/${a.id}/completion`);
-            await activities.reload();
-        } catch {
-            toast(t('common.error'), 'bad');
-        }
-    };
+    const toggle = useToggleActivity(activities.reload);
 
     if (!c) {
-        return (
-            <>
-                <Skeleton className="mb-6 h-10 w-72" />
-                <Skeleton className="h-64 rounded-2xl" />
-            </>
-        );
+        return <RecordSkeleton />;
     }
 
     const people = c.contacts ?? [];
@@ -80,48 +65,13 @@ export default function Show({ id }: { id: number }) {
                             value: 'activity',
                             label: t('nav.activities'),
                             count: activities.data?.total,
-                            content: (
-                                <>
-                                    <div className="mb-3 flex justify-end">
-                                        <Button size="sm" variant="soft" onClick={() => setLogging(true)}>
-                                            <Plus size={14} />
-                                            {t('activities.new')}
-                                        </Button>
-                                    </div>
-                                    {activities.data && activities.data.data.length === 0 ? (
-                                        <EmptyState title={t('deals.noTimeline')} />
-                                    ) : (
-                                        <div className="divide-y divide-line">
-                                            {(activities.data?.data ?? []).map((a) => (
-                                                <ActivityRow key={a.id} activity={a} onToggle={toggle} />
-                                            ))}
-                                        </div>
-                                    )}
-                                </>
-                            ),
+                            content: <ActivityList items={activities.data?.data ?? []} onToggle={toggle} onLog={() => setLogging(true)} />,
                         },
                         {
                             value: 'deals',
                             label: t('companies.deals'),
                             count: deals.length,
-                            content:
-                                deals.length === 0 ? (
-                                    <EmptyState title={t('common.noRecords')} />
-                                ) : (
-                                    <ul className="divide-y divide-line">
-                                        {deals.map((d) => (
-                                            <li key={d.id}>
-                                                <Link href={`/deals/${d.id}`} className="focus-ring flex items-center justify-between gap-3 py-3">
-                                                    <span className="min-w-0 truncate text-sm font-medium">{d.title}</span>
-                                                    <span className="flex shrink-0 items-center gap-2.5">
-                                                        {d.stage && <Badge tone={stageTone(d.stage.kind, d.stage.position)}>{stage(d.stage.name)}</Badge>}
-                                                        <span className="text-sm tabular-nums">{money(d.amount_cents, d.currency)}</span>
-                                                    </span>
-                                                </Link>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                ),
+                            content: <DealRows deals={deals} />,
                         },
                         {
                             value: 'people',
