@@ -20,6 +20,7 @@ type Filters struct {
 	StageID   int64  `json:"stage_id"`
 	CompanyID int64  `json:"company_id"`
 	ContactID int64  `json:"contact_id"`
+	OwnerID   int64  `json:"owner_id"`
 }
 
 type StoreDeal struct {
@@ -27,6 +28,7 @@ type StoreDeal struct {
 	CompanyID       *int64     `json:"company_id"`
 	ContactID       *int64     `json:"contact_id"`
 	PipelineStageID *int64     `json:"pipeline_stage_id"`
+	OwnerID         *int64     `json:"owner_id"`
 	AmountCents     int64      `json:"amount_cents"`
 	Currency        string     `json:"currency"`
 	ExpectedCloseOn *date.Date `json:"expected_close_on"`
@@ -39,6 +41,7 @@ func (f *StoreDeal) Rules() validation.Rules {
 		rule.Field(&f.CompanyID, model.Exists[models.Company]()),
 		rule.Field(&f.ContactID, model.Exists[models.Contact]()),
 		rule.Field(&f.PipelineStageID, model.Exists[models.PipelineStage]()),
+		rule.Field(&f.OwnerID, model.Exists[models.User]()),
 		rule.Field(&f.AmountCents, rule.Min(0)),
 		rule.Field(&f.Currency, rule.Min(3), rule.Max(3), rule.Uppercase),
 		rule.Field(&f.Notes, rule.Max(5000)),
@@ -49,6 +52,7 @@ type UpdateDeal struct {
 	Title           validation.Sometimes[string]     `json:"title"`
 	CompanyID       validation.Sometimes[*int64]     `json:"company_id"`
 	ContactID       validation.Sometimes[*int64]     `json:"contact_id"`
+	OwnerID         validation.Sometimes[*int64]     `json:"owner_id"`
 	AmountCents     validation.Sometimes[int64]      `json:"amount_cents"`
 	Currency        validation.Sometimes[string]     `json:"currency"`
 	ExpectedCloseOn validation.Sometimes[*date.Date] `json:"expected_close_on"`
@@ -60,6 +64,7 @@ func (f *UpdateDeal) Rules() validation.Rules {
 		rule.Field(&f.Title, rule.Required, rule.Max(255)),
 		rule.Field(&f.CompanyID, model.Exists[models.Company]()),
 		rule.Field(&f.ContactID, model.Exists[models.Contact]()),
+		rule.Field(&f.OwnerID, model.Exists[models.User]()),
 		rule.Field(&f.AmountCents, rule.Min(0)),
 		rule.Field(&f.Currency, rule.Required, rule.Min(3), rule.Max(3), rule.Uppercase),
 		rule.Field(&f.Notes, rule.Max(5000)),
@@ -75,7 +80,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Invalid("status", "The selected status is invalid.")
 	}
 
-	query := model.Query[models.Deal]().With("company", "contact", "pipeline_stage").Latest("created_at").OrderByDesc("id")
+	query := model.Query[models.Deal]().With("company", "contact", "pipeline_stage", "owner").Latest("created_at").OrderByDesc("id")
 	if filters.Q != "" {
 		query = query.WhereLike("title", "%"+filters.Q+"%", false)
 	}
@@ -87,6 +92,9 @@ func Index(r *web.Request) *web.Response {
 	}
 	if filters.ContactID != 0 {
 		query = query.WhereEq("contact_id", filters.ContactID)
+	}
+	if filters.OwnerID != 0 {
+		query = query.WhereEq("owner_id", filters.OwnerID)
 	}
 	if filters.Status != "" {
 		stageIDs, err := model.Query[models.PipelineStage]().WhereEq("kind", filters.Status).Pluck[int64](r, "id")
@@ -110,7 +118,7 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	loaded, err := model.Query[models.Deal]().With("company", "contact", "pipeline_stage", "activities").Find(r, deal.ID)
+	loaded, err := model.Query[models.Deal]().With("company", "contact", "pipeline_stage", "activities", "owner").Find(r, deal.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -136,7 +144,8 @@ func Store(r *web.Request) *web.Response {
 
 	deal := models.Deal{
 		Title: form.Title, CompanyID: form.CompanyID, ContactID: form.ContactID, PipelineStageID: stage.ID,
-		AmountCents: form.AmountCents, Currency: form.Currency, ExpectedCloseOn: form.ExpectedCloseOn, Notes: form.Notes,
+		OwnerID: form.OwnerID, AmountCents: form.AmountCents, Currency: form.Currency,
+		ExpectedCloseOn: form.ExpectedCloseOn, Notes: form.Notes,
 	}
 	if deal.Currency == "" {
 		deal.Currency = "EGP"
@@ -164,8 +173,8 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	err = model.Update(r, &deal, db.Values{
-		"title": form.Title, "company_id": form.CompanyID, "contact_id": form.ContactID, "amount_cents": form.AmountCents,
-		"currency": form.Currency, "expected_close_on": form.ExpectedCloseOn, "notes": form.Notes,
+		"title": form.Title, "company_id": form.CompanyID, "contact_id": form.ContactID, "owner_id": form.OwnerID,
+		"amount_cents": form.AmountCents, "currency": form.Currency, "expected_close_on": form.ExpectedCloseOn, "notes": form.Notes,
 	})
 	if err != nil {
 		return web.Fail(err)

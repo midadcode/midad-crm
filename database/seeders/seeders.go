@@ -138,6 +138,7 @@ func seedDemoData(ctx context.Context, stages map[string]models.PipelineStage, a
 		d.Title = "Fleet tracking rollout"
 		d.CompanyID, d.ContactID = &nile.ID, &sara.ID
 		d.PipelineStageID = stages["Proposal"].ID
+		d.OwnerID = &admin.ID
 		d.AmountCents = 45000000
 	})
 	if err != nil {
@@ -148,6 +149,7 @@ func seedDemoData(ctx context.Context, stages map[string]models.PipelineStage, a
 		d.Title = "Annual support plan"
 		d.CompanyID, d.ContactID = &delta.ID, &omar.ID
 		d.PipelineStageID = stages["Won"].ID
+		d.OwnerID = &member.ID
 		d.AmountCents = 12000000
 		d.ClosedAt = &now
 	})
