@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"fmt"
 	"testing"
 
 	"go.laravel.com/db"
@@ -60,7 +61,7 @@ func TestAQuoteRunsItsLifecycleIntoAnInvoice(t *testing.T) {
 	company := client.Create(factories.Company)
 
 	created := client.ActingAs(&admin).PostJSON("/api/v1/quotes", quoteBody(company.ID)).AssertCreated()
-	created.AssertJSONPath("data.number", "Q-0001").
+	created.AssertJSONPath("data.number", fmt.Sprintf("Q-%04d", createdID(created))).
 		AssertJSONPath("data.status", "draft").
 		AssertJSONPath("data.total_cents", 1700000).
 		AssertJSONCount("data.items", 2)
@@ -106,13 +107,13 @@ func TestAnInvoiceRunsItsLifecycle(t *testing.T) {
 	admin := client.Create(factories.User.State(withRole(models.RoleAdmin)))
 	company := client.Create(factories.Company)
 
-	client.ActingAs(&admin).PostJSON("/api/v1/invoices", map[string]any{
+	created := client.ActingAs(&admin).PostJSON("/api/v1/invoices", map[string]any{
 		"company_id": company.ID,
 		"items": []map[string]any{
 			{"description": "Support plan", "quantity": 1, "unit_price_cents": 1200000},
 		},
-	}).AssertCreated().
-		AssertJSONPath("data.number", "INV-0001").
+	}).AssertCreated()
+	created.AssertJSONPath("data.number", fmt.Sprintf("INV-%04d", createdID(created))).
 		AssertJSONPath("data.total_cents", 1200000)
 
 	invoice := client.Create(factories.Invoice.State(func(_ *factory.Faker, i *models.Invoice) {
