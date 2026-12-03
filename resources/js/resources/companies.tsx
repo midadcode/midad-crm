@@ -15,6 +15,7 @@ export const companies = defineResource<Company>({
     csv: 'companies',
     href: (c) => `/companies/${c.id}`,
     filters: [{ kind: 'owner', param: 'owner_id' }],
+    bulk: [{ kind: 'owner', param: 'owner_id' }],
     columns: ({ t, number }) => [
         {
             header: t('companies.name'),

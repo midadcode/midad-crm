@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import { defineResource } from '@/components/kit';
 import { ContactForm } from '@/components/forms';
 import { Avatar, Badge } from '@/components/ui';
@@ -31,6 +32,39 @@ export const contacts = defineResource<Contact>({
             ],
         },
         { kind: 'owner', param: 'owner_id' },
+    ],
+    board: {
+        param: 'status',
+        columns: [
+            { value: 'lead', label: 'status.lead', tone: 'var(--color-slate)' },
+            { value: 'prospect', label: 'status.prospect', tone: 'var(--color-ochre)' },
+            { value: 'customer', label: 'status.customer', tone: 'var(--color-moss)' },
+            { value: 'churned', label: 'status.churned', tone: 'var(--color-faint)' },
+        ],
+        value: (c) => c.status,
+        card: (c) => (
+            <Link href={`/contacts/${c.id}`} className="focus-ring flex items-center gap-2.5 rounded">
+                <Avatar name={fullName(c)} size={30} />
+                <span className="min-w-0">
+                    <span className="block truncate font-medium">{fullName(c)}</span>
+                    <span className="block truncate text-xs text-muted">{c.company?.name ?? c.job_title}</span>
+                </span>
+            </Link>
+        ),
+    },
+    bulk: [
+        { kind: 'owner', param: 'owner_id' },
+        {
+            kind: 'select',
+            param: 'status',
+            label: 'contacts.status',
+            options: [
+                { value: 'lead', label: 'status.lead' },
+                { value: 'prospect', label: 'status.prospect' },
+                { value: 'customer', label: 'status.customer' },
+                { value: 'churned', label: 'status.churned' },
+            ],
+        },
     ],
     columns: ({ t }) => [
         {
