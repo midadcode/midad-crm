@@ -1,6 +1,8 @@
 package feature_test
 
 import (
+	"strconv"
+	"strings"
 	"testing"
 
 	"go.laravel.com/db"
@@ -85,6 +87,55 @@ func TestCompaniesAreImportedFromCSV(t *testing.T) {
 		AssertJSONPath("data.updated", 1)
 
 	client.AssertDatabaseHas("companies", db.Values{"name": "Delta Foods", "city": "Alexandria"})
+}
+
+func TestExportsEscapeSpreadsheetFormulas(t *testing.T) {
+	client := tests.New(t)
+	viewer := client.Create(factories.User.State(withRole(models.RoleViewer)))
+	company := client.Create(factories.Company.State(func(_ *factory.Faker, c *models.Company) { c.Name = "=SUM(1,2)" }))
+	client.Create(factories.Contact.State(func(_ *factory.Faker, c *models.Contact) {
+		c.FirstName, c.LastName, c.Email = "=HYPERLINK(\"http://evil.example\",\"x\")", "+10", "sara@example.com"
+		c.CompanyID = &company.ID
+	}))
+
+	client.ActingAs(&viewer).GetJSON("/api/v1/contacts/export").AssertOK().
+		AssertSee("'=HYPERLINK").
+		AssertSee("'+10").
+		AssertSee("'=SUM(1,2)")
+
+	client.ActingAs(&viewer).GetJSON("/api/v1/companies/export").AssertOK().
+		AssertSee("'=SUM(1,2)")
+}
+
+func TestImportRejectsNonCSVFiles(t *testing.T) {
+	client := tests.New(t)
+	admin := client.Create(factories.User.State(withRole(models.RoleAdmin)))
+
+	txt := webtest.File{Field: "file", Name: "import.txt", Content: []byte("first_name,last_name,email\nSara,Hassan,sara@example.com\n")}
+	client.ActingAs(&admin).Upload("/api/v1/contacts/import", nil, txt).AssertUnprocessable()
+}
+
+func TestImportRejectsOversizedFiles(t *testing.T) {
+	client := tests.New(t)
+	admin := client.Create(factories.User.State(withRole(models.RoleAdmin)))
+
+	big := webtest.File{Field: "file", Name: "import.csv", Content: make([]byte, 5<<20+1)}
+	client.ActingAs(&admin).Upload("/api/v1/contacts/import", nil, big).AssertUnprocessable()
+}
+
+func TestImportCapsTheRowCount(t *testing.T) {
+	client := tests.New(t)
+	admin := client.Create(factories.User.State(withRole(models.RoleAdmin)))
+
+	var body strings.Builder
+	body.WriteString("name,city\n")
+	for i := 1; i <= 10005; i++ {
+		body.WriteString("Company " + strconv.Itoa(i) + ",Cairo\n")
+	}
+
+	client.ActingAs(&admin).Upload("/api/v1/companies/import", nil, csvUpload(body.String())).AssertOK().
+		AssertJSONPath("data.created", 10000).
+		AssertJSONPath("data.skipped", 1)
 }
 
 func TestImportValidationAndPermissions(t *testing.T) {

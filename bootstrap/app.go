@@ -16,6 +16,7 @@ import (
 	"app/database/seeders"
 	"app/jobs"
 	"app/listeners"
+	appmw "app/middleware"
 	"app/models"
 	"app/resources"
 	"app/routes"
@@ -32,6 +33,8 @@ func Options() laravel.Options {
 			Health:    "/up",
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			m.Global.Append(appmw.HardenedHeaders{})
+
 			m.API.Append(middleware.ThrottlePerMinute(300))
 
 			m.Web.Append(auth.Session[models.User]{})
@@ -40,6 +43,13 @@ func Options() laravel.Options {
 				Share:     share,
 				ErrorPage: "Error",
 			})
+
+			// In production the app sits behind a TLS-terminating proxy
+			// (Koyeb): trust its X-Forwarded-* headers so request schemes,
+			// Secure cookies and generated URLs use https.
+			if cfg.App.Env == config.Production {
+				m.Proxies = []string{"*"}
+			}
 		},
 		Views: resources.Views,
 
