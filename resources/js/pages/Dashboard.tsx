@@ -4,6 +4,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { useMemo } from 'react';
 import { ActivityRow, isOverdue } from '@/components/ActivityRow';
 import { Badge, Card, CountUp, Empty, PageHeader, Reveal, Skeleton, stageColor, stageTone } from '@/components/ui';
+import { Performance } from '@/components/Performance';
 import { useToast } from '@/components/Toast';
 import { api, useApi, type Paginator } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
@@ -165,7 +166,9 @@ export default function Dashboard() {
                 </Reveal>
             </div>
 
-            <Reveal index={6} className="mt-4">
+            <Performance columns={columns} index={6} />
+
+            <Reveal index={8} className="mt-4">
                 <Card className="overflow-hidden">
                     <div className="flex items-center justify-between px-5 pt-5 md:px-6">
                         <h2 className="text-[15px] font-semibold">{t('dash.recentDeals')}</h2>
