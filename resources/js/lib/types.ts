@@ -43,6 +43,8 @@ export type Stage = {
 };
 
 export type Deal = {
+    owner_id?: number | null;
+    owner?: Owner;
     id: number;
     title: string;
     company_id: number | null;
