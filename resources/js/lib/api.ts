@@ -104,3 +104,46 @@ export function useDebounced<T>(value: T, delay = 250): T {
 
     return debounced;
 }
+
+export type ImportReport = {
+    created: number;
+    updated: number;
+    skipped: number;
+    errors: Array<{ row: number; message: string }>;
+};
+
+/** Downloads a CSV with the session and saves it. A plain link would not carry the CSRF/session headers. */
+export async function download(path: string, filename: string): Promise<void> {
+    const response = await fetch(`/app-api${path}`, {
+        credentials: 'same-origin',
+        headers: { Accept: 'text/csv', 'X-CSRF-TOKEN': csrf() },
+    });
+    if (!response.ok) throw new ApiError(response.status, 'Export failed');
+
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+}
+
+export async function uploadCsv(path: string, file: File): Promise<ImportReport> {
+    const form = new FormData();
+    form.append('file', file);
+    const response = await fetch(`/app-api${path}`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf() },
+        body: form,
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        const first = payload.errors ? Object.values<string[]>(payload.errors)[0]?.[0] : undefined;
+        throw new ApiError(response.status, first ?? payload.message ?? 'Import failed', payload.errors ?? {});
+    }
+
+    return payload.data ?? payload;
+}

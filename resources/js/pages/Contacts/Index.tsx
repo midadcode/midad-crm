@@ -1,7 +1,8 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { DataTable, SearchBox, Segmented, type Column } from '@/components/DataTable';
+import { CsvTools } from '@/components/CsvTools';
 import { OwnerFilter } from '@/components/UserSelect';
 import { Drawer } from '@/components/Drawer';
 import { ContactForm } from '@/components/forms';
@@ -21,6 +22,7 @@ export default function Index() {
     const [status, setStatus] = useState<Status>('');
     const [page, setPage] = useState(1);
     const [owner, setOwner] = useState('');
+    const role = (usePage().props as { user?: { role?: string } }).user?.role;
     const [creating, setCreating] = useState(false);
     const debounced = useDebounced(q);
     const { data, loading, reload } = useApi<Paginator<Contact>>(`/contacts${qs({ q: debounced, owner_id: owner, status, page: page > 1 ? page : null })}`);
@@ -53,10 +55,13 @@ export default function Index() {
                 title={t('contacts.title')}
                 subtitle={t('contacts.subtitle')}
                 actions={
+                    <div className="flex flex-wrap items-center gap-2">
+                    <CsvTools kind="contacts" canImport={role !== 'viewer'} onImported={() => void reload()} />
                     <Button onClick={() => setCreating(true)}>
                         <Plus size={16} />
                         {t('contacts.new')}
                     </Button>
+                    </div>
                 }
             />
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

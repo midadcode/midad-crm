@@ -84,3 +84,14 @@ func TestViewersCannotChangeRecordsThroughTheSession(t *testing.T) {
 	client.ActingAs(&viewer).GetJSON("/app-api/companies").AssertOK()
 	client.ActingAs(&viewer).PostJSON("/app-api/companies", map[string]any{"name": "Nope"}).AssertForbidden()
 }
+
+func TestCsvExportIsAvailableToTheSessionAndImportIsGated(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	viewer := client.Create(factories.User.State(func(_ *factory.Faker, u *models.User) { u.Role = models.RoleViewer }))
+
+	client.GetJSON("/app-api/contacts/export").AssertUnauthorized()
+	client.ActingAs(&user).Get("/app-api/contacts/export").AssertOK()
+	client.ActingAs(&viewer).Get("/app-api/companies/export").AssertOK()
+	client.ActingAs(&viewer).PostJSON("/app-api/companies/import", nil).AssertForbidden()
+}

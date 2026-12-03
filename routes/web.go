@@ -12,6 +12,7 @@ import (
 	"app/handlers/activitycompletions"
 	"app/handlers/companies"
 	"app/handlers/contacts"
+	"app/handlers/csvex"
 	"app/handlers/deals"
 	"app/handlers/dealstages"
 	"app/handlers/pages"
@@ -63,6 +64,11 @@ func data(crm *routing.Router) {
 	crm.Get("/pipeline-stages", pipelinestages.Index)
 	crm.Get("/users", users.Index)
 	crm.Get("/tasks", tasks.Index)
+
+	crm.Get("/contacts/export", csvex.ExportContacts)
+	crm.Get("/companies/export", csvex.ExportCompanies)
+	write.Post("/contacts/import", csvex.ImportContacts)
+	write.Post("/companies/import", csvex.ImportCompanies)
 
 	crm.Resource("companies", routing.Resource{Index: companies.Index, Show: companies.Show})
 	write.Resource("companies", routing.Resource{Store: companies.Store, Update: companies.Update})

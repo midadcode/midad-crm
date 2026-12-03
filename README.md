@@ -4,7 +4,7 @@
 
 A CRM for small teams, built with the official [Laravel for Go](https://laravel.com/go/docs/installation) framework. Contacts, companies, deals on a pipeline, and a timeline of activities.
 
-> **Status: slice 1 (JSON API), slice 2 (hardening: roles, token expiry, rate limiting), slice 3 (ownership and tasks feed), plus the web UI.** Laravel for Go is in beta (pre-1.0), so the framework version is pinned in `go.mod` (`go.laravel.com v0.1.2`) and everything here is covered by tests. The web UI is in `resources/js`.
+> **Status: slice 1 (JSON API), slice 2 (hardening: roles, token expiry, rate limiting), slice 3 (ownership and tasks feed), slice 4 (CSV import/export), CSV import/export, plus the web UI.** Laravel for Go is in beta (pre-1.0), so the framework version is pinned in `go.mod` (`go.laravel.com v0.1.2`) and everything here is covered by tests. The web UI is in `resources/js`.
 
 ## What slice 1 includes
 
@@ -13,7 +13,7 @@ A CRM for small teams, built with the official [Laravel for Go](https://laravel.
 - Read-only reports for a dashboard: `/summary` (open value, weighted value, win rate, overdue activities) and `/pipeline` (a kanban-ready board).
 - Bearer-token authentication. Tokens are stored as SHA-256 hashes.
 - SQLite for development and tests. MySQL, MariaDB, and PostgreSQL work by changing the driver.
-- Seed data, a feature test for every endpoint (48 tests), a CI workflow, and a smoke script that runs the real server.
+- Seed data, a feature test for every endpoint (53 tests), a CI workflow, and a smoke script that runs the real server.
 
 ## Slice 2: hardening and roles
 
@@ -28,6 +28,12 @@ A CRM for small teams, built with the official [Laravel for Go](https://laravel.
 - Activities can be assigned with `assigned_to_id`, filtered with `?assigned_to_id=`, and the assignee loads on the record.
 - `GET /users` lists every user (id, name, email, role) for the pickers the UI will need.
 - `GET /tasks` is the tasks feed: open tasks with a due date, soonest first, each flagged `overdue` when it is late. Filters: `?assigned_to=me` (or a user id), `?due=overdue|today|week`, `?done=true` to include completed tasks.
+
+## Slice 4: CSV import and export
+
+- `GET /contacts/export` and `GET /companies/export` download CSV files (every role).
+- `POST /contacts/import` and `POST /companies/import` take a multipart `file` field (admin or member). Contacts upsert by email, companies by name (case-insensitive). `company_name` links to an existing company and `owner_email` to an existing user; unknown ones skip the row.
+- The import answers with `created`, `updated`, `skipped`, and per-row `errors` (row number and reason), so a bad row never stops the file. Empty columns leave existing values alone on update.
 
 ## Quick start
 
@@ -70,6 +76,10 @@ Lists return a paginator (`data`, `current_page`, `last_page`, `total`, `next_pa
 | GET | `/pipeline` | Every stage with its deals, `deals_count`, and `total_cents` |
 | GET | `/pipeline-stages` | Stages in order |
 | GET | `/users` | Every user: id, name, email, role |
+| GET | `/contacts/export` | CSV download |
+| POST | `/contacts/import` | Multipart `file`. Upserts by email. Returns created/updated/skipped/errors |
+| GET | `/companies/export` | CSV download |
+| POST | `/companies/import` | Multipart `file`. Upserts by name |
 | GET | `/tasks` | Open tasks with due dates, soonest first, `overdue` flag. `?assigned_to=me\|<id>`, `?due=overdue\|today\|week`, `?done=true` |
 | GET POST | `/companies` | `?q=` searches the name, `?owner_id=` filters by owner |
 | GET PATCH DELETE | `/companies/{id}` | Show includes contacts and deals |
@@ -116,9 +126,9 @@ Inertia, React, and Tailwind. Arabic by default with an English toggle (stored i
 1. API: contacts, companies, deals, activities (done).
 2. API hardening: roles, token expiry and revocation, rate limiting (done).
 3. Tasks and ownership: record owners, activity assignees, tasks feed (done).
-4. Web UI: dashboard, pipeline board, record pages, tasks page, login, Arabic and English (done).
-5. Import and export (CSV), email logging, reminders.
-6. Products and quotes, invoices, and reports. Teams.
+4. CSV import and export (done).
+5. Web UI: dashboard, pipeline board, record pages, tasks page, CSV import/export, login, Arabic and English (done).
+6. Email logging, reminders, products and quotes, invoices, and reports. Teams.
 
 ## License
 
@@ -130,7 +140,7 @@ MIT. See [LICENSE](LICENSE).
 
 نظام CRM للفرق الصغيرة، مبني بإطار [Laravel for Go](https://laravel.com/go/docs/installation) الرسمي. جهات الاتصال، الشركات، الصفقات على خط مبيعات، وسجل زمني للأنشطة.
 
-> **الحالة: الشريحة التالتة. واجهة JSON البرمجية اتقوّت (أدوار وانتهاء توكن وتحديد معدل) ودلوقتي فيها ملكية السجلات وقائمة المهام.** إطار Laravel for Go لسه في مرحلة بيتا (قبل 1.0)، فنسخة الإطار مثبّتة في `go.mod` (`go.laravel.com v0.1.2`) وكل حاجة هنا مغطاة بالاختبارات. الواجهة المتحركة جاية في الشريحة التالية.
+> **الحالة: الشريحة الرابعة. واجهة JSON البرمجية اتقوّت (أدوار وانتهاء توكن وتحديد معدل) ودلوقتي فيها ملكية السجلات وقائمة المهام واستيراد وتصدير CSV.** إطار Laravel for Go لسه في مرحلة بيتا (قبل 1.0)، فنسخة الإطار مثبّتة في `go.mod` (`go.laravel.com v0.1.2`) وكل حاجة هنا مغطاة بالاختبارات. الواجهة المتحركة جاية في الشريحة التالية.
 
 ## إيه اللي في الشريحة الأولى
 
@@ -139,7 +149,7 @@ MIT. See [LICENSE](LICENSE).
 - تقارير للقراءة بس للوحة التحكم: `/summary` (قيمة الصفقات المفتوحة والمرجّحة ونسبة الفوز والأنشطة المتأخرة) و`/pipeline` (لوحة جاهزة للكانبان).
 - مصادقة بتوكن Bearer. التوكنات بتتخزن كـ SHA-256 hash.
 - SQLite للتطوير والاختبارات. وMySQL وMariaDB وPostgreSQL شغالين بتغيير الـ driver.
-- بيانات تجريبية، اختبار لكل endpoint (48 اختبار)، CI، وسكربت smoke بيشغّل السيرفر الحقيقي.
+- بيانات تجريبية، اختبار لكل endpoint (53 اختبار)، CI، وسكربت smoke بيشغّل السيرفر الحقيقي.
 
 ## الشريحة التانية: التقوية والأدوار
 
@@ -154,6 +164,12 @@ MIT. See [LICENSE](LICENSE).
 - الأنشطة ممكن تتسنّد بـ `assigned_to_id`، وتتفلتر بـ `?assigned_to_id=`، والمسنود إليه بيظهر على السجل.
 - `GET /users` بيعرض كل المستخدمين (المعرف والاسم والإيميل والدور) لقوائم الاختيار في الواجهة.
 - `GET /tasks` قائمة المهام: المهام المفتوحة اللي ليها تاريخ استحقاق، الأقرب الأول، وكل مهمة متأخرة متعلّم عليها `overdue`. الفلاتر: `?assigned_to=me` (أو معرف مستخدم)، و`?due=overdue|today|week`، و`?done=true` عشان تشمل المكتملة.
+
+## الشريحة الرابعة: استيراد وتصدير CSV
+
+- `GET /contacts/export` و`GET /companies/export` بينزّلوا ملفات CSV (لكل الأدوار).
+- `POST /contacts/import` و`POST /companies/import` بياخدوا ملف في حقل `file` (للأدمن أو member بس). جهات الاتصال بتتحدّث أو تتنشأ حسب الإيميل، والشركات حسب الاسم (من غير حساسية لحالة الأحرف). عمود `company_name` بيربط بشركة موجودة و`owner_email` بمستخدم موجود؛ القيم غير المعروفة بتتخطّي الصف.
+- الاستيراد بيرجع `created` و`updated` و`skipped` و`errors` لكل صف (رقم الصف والسبب)، فصف غلط واحد مش بيوقّف الملف. والأعمدة الفاضية مش بتمسح القيم الموجودة عند التحديث.
 
 ## تشغيل سريع
 
