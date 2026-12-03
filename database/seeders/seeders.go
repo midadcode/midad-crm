@@ -22,13 +22,14 @@ func database(ctx context.Context) error {
 	user, err := factories.User.Create(ctx, func(user *models.User) {
 		user.Name = "Midad Admin"
 		user.Email = "admin@midad.dev"
+		user.Role = models.RoleAdmin
 	})
 	if err != nil {
 		return err
 	}
 
 	if token := os.Getenv("CRM_SEED_TOKEN"); token != "" {
-		if _, err := actions.StoreToken(ctx, &user, "seed", token); err != nil {
+		if _, err := actions.StoreToken(ctx, &user, "seed", token, 0); err != nil {
 			return err
 		}
 	}

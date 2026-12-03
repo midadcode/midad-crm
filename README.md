@@ -4,7 +4,7 @@
 
 A CRM for small teams, built with the official [Laravel for Go](https://laravel.com/go/docs/installation) framework. Contacts, companies, deals on a pipeline, and a timeline of activities.
 
-> **Status: slice 1 of the build, the JSON API.** Laravel for Go is in beta (pre-1.0), so the framework version is pinned in `go.mod` (`go.laravel.com v0.1.2`) and everything here is covered by tests. The animated web UI comes in the next slice.
+> **Status: slice 2 of the build, the JSON API hardened with roles, token expiry, and rate limiting.** Laravel for Go is in beta (pre-1.0), so the framework version is pinned in `go.mod` (`go.laravel.com v0.1.2`) and everything here is covered by tests. The animated web UI comes in the next slice.
 
 ## What slice 1 includes
 
@@ -13,7 +13,14 @@ A CRM for small teams, built with the official [Laravel for Go](https://laravel.
 - Read-only reports for a dashboard: `/summary` (open value, weighted value, win rate, overdue activities) and `/pipeline` (a kanban-ready board).
 - Bearer-token authentication. Tokens are stored as SHA-256 hashes.
 - SQLite for development and tests. MySQL, MariaDB, and PostgreSQL work by changing the driver.
-- Seed data, a feature test for every endpoint (35 tests), a CI workflow, and a smoke script that runs the real server.
+- Seed data, a feature test for every endpoint (42 tests), a CI workflow, and a smoke script that runs the real server.
+
+## Slice 2: hardening and roles
+
+- Roles on every user: `admin` (full access), `member` (read and write, no deletes), `viewer` (read only). Writes and deletes return `403` without the right role. The seeded user `admin@midad.dev` is an admin.
+- Token expiry: `crm:token` takes `--days` (default 90, `0` means never expires). An expired token gets `401`. Each token records `last_used_at` as it is used.
+- `crm:token:revoke <email>` deletes every token a user holds.
+- Rate limiting: 300 requests per minute per client on the API, answered with `429` beyond that.
 
 ## Quick start
 
@@ -30,7 +37,9 @@ go run . serve            # http://127.0.0.1:8000
 To get a token, set `CRM_SEED_TOKEN` in `.env` before seeding (local development only), or issue one:
 
 ```sh
-go run . crm:token admin@midad.dev my-laptop    # prints the token once
+go run . crm:token admin@midad.dev my-laptop    # prints the token once, valid 90 days
+go run . crm:token admin@midad.dev ci --days 30 # a shorter-lived token
+go run . crm:token:revoke admin@midad.dev       # deletes every token the user holds
 curl -H "Authorization: Bearer <token>" http://127.0.0.1:8000/api/v1/summary
 ```
 
@@ -64,6 +73,8 @@ Lists return a paginator (`data`, `current_page`, `last_page`, `total`, `next_pa
 | GET PATCH DELETE | `/activities/{id}` | |
 | POST DELETE | `/activities/{id}/completion` | Mark done, or reopen |
 
+Reads are open to every role. POST, PATCH, PUT, and activity completion need `admin` or `member`. DELETE needs `admin`.
+
 PATCH accepts only the fields you send. Send `null` to clear an optional field.
 
 ## Switching the database
@@ -78,9 +89,9 @@ Drivers: []db.Driver{mysql.Driver},   // instead of sqlite.Driver
 
 then run `go mod tidy` and point `.env` at the server, for example `DATABASE_URL=mysql://user:pass@127.0.0.1/midad_crm` (`mariadb://` for MariaDB, `postgres://` for PostgreSQL). Migrations are written for every supported database. Tests copy the database named by `DATABASE_URL` into numbered test databases, so the test user needs permission to create them.
 
-## Auth, for now
+## Auth
 
-Authentication is a bearer token checked by a request guard (`handlers/apitokens`). Every token has full access, and there is no sign-up or roles yet. A later slice hardens this with users and roles, token scopes and expiry, and rate limiting.
+Authentication is a bearer token checked by a request guard (`handlers/apitokens`), with role middleware on top (`middleware/access.go`): `CanWrite` for changes, `CanDelete` for deletes. Tokens are stored as SHA-256 hashes, expire after `--days` (90 by default), and track `last_used_at`. The API is throttled to 300 requests per minute per client. There is still no browser sign-up; session login for the web UI comes with the UI slice.
 
 ## What the UI slice needs
 
@@ -95,11 +106,11 @@ The next slice builds the web app on this API, with Inertia, React, and Tailwind
 
 ## Roadmap
 
-1. API: contacts, companies, deals, activities (this slice).
-2. Web UI: dashboard, pipeline board, record pages, login, Arabic and English.
-3. Users, roles, and teams. Record ownership and permissions.
+1. API: contacts, companies, deals, activities (done).
+2. API hardening: roles, token expiry and revocation, rate limiting (done).
+3. Web UI: dashboard, pipeline board, record pages, login, Arabic and English.
 4. Tasks and reminders, email logging, import and export (CSV).
-5. Products and quotes, invoices, and reports.
+5. Products and quotes, invoices, and reports. Record ownership and teams.
 
 ## License
 
@@ -111,7 +122,7 @@ MIT. See [LICENSE](LICENSE).
 
 نظام CRM للفرق الصغيرة، مبني بإطار [Laravel for Go](https://laravel.com/go/docs/installation) الرسمي. جهات الاتصال، الشركات، الصفقات على خط مبيعات، وسجل زمني للأنشطة.
 
-> **الحالة: الشريحة الأولى، واجهة JSON البرمجية.** إطار Laravel for Go لسه في مرحلة بيتا (قبل 1.0)، فنسخة الإطار مثبّتة في `go.mod` (`go.laravel.com v0.1.2`) وكل حاجة هنا مغطاة بالاختبارات. الواجهة المتحركة جاية في الشريحة التالية.
+> **الحالة: الشريحة التانية، واجهة JSON البرمجية بعد تقويتها بالأدوار وانتهاء التوكن وتحديد معدل الطلبات.** إطار Laravel for Go لسه في مرحلة بيتا (قبل 1.0)، فنسخة الإطار مثبّتة في `go.mod` (`go.laravel.com v0.1.2`) وكل حاجة هنا مغطاة بالاختبارات. الواجهة المتحركة جاية في الشريحة التالية.
 
 ## إيه اللي في الشريحة الأولى
 
@@ -120,7 +131,14 @@ MIT. See [LICENSE](LICENSE).
 - تقارير للقراءة بس للوحة التحكم: `/summary` (قيمة الصفقات المفتوحة والمرجّحة ونسبة الفوز والأنشطة المتأخرة) و`/pipeline` (لوحة جاهزة للكانبان).
 - مصادقة بتوكن Bearer. التوكنات بتتخزن كـ SHA-256 hash.
 - SQLite للتطوير والاختبارات. وMySQL وMariaDB وPostgreSQL شغالين بتغيير الـ driver.
-- بيانات تجريبية، اختبار لكل endpoint (35 اختبار)، CI، وسكربت smoke بيشغّل السيرفر الحقيقي.
+- بيانات تجريبية، اختبار لكل endpoint (42 اختبار)، CI، وسكربت smoke بيشغّل السيرفر الحقيقي.
+
+## الشريحة التانية: التقوية والأدوار
+
+- أدوار لكل مستخدم: `admin` (صلاحية كاملة)، و`member` (قراءة وكتابة من غير حذف)، و`viewer` (قراءة بس). الكتابة والحذف بيرجعوا `403` من غير الدور المناسب. المستخدم التجريبي `admin@midad.dev` دوره أدمن.
+- انتهاء التوكن: أمر `crm:token` بياخد `--days` (الافتراضي 90 يوم، و`0` معناها من غير انتهاء). التوكن المنتهي بيرجع `401`. وكل توكن بيسجّل `last_used_at` مع الاستخدام.
+- `crm:token:revoke <email>` بيمسح كل توكنات المستخدم.
+- تحديد معدل الطلبات: 300 طلب في الدقيقة لكل عميل على الـ API، وبعدها بيرجع `429`.
 
 ## تشغيل سريع
 
@@ -137,7 +155,9 @@ go run . serve            # http://127.0.0.1:8000
 للحصول على توكن، حط `CRM_SEED_TOKEN` في `.env` قبل الـ seed (للتطوير المحلي بس)، أو أصدر توكن:
 
 ```sh
-go run . crm:token admin@midad.dev my-laptop    # بيطبع التوكن مرة واحدة
+go run . crm:token admin@midad.dev my-laptop    # بيطبع التوكن مرة واحدة، صالح 90 يوم
+go run . crm:token admin@midad.dev ci --days 30 # توكن بمدة أقصر
+go run . crm:token:revoke admin@midad.dev       # بيمسح كل توكنات المستخدم
 curl -H "Authorization: Bearer <token>" http://127.0.0.1:8000/api/v1/summary
 ```
 
@@ -154,15 +174,15 @@ go test ./...
 
 القوائم بترجع صفحات (`data` و`current_page` و`last_page` و`total` و`next_page_url`...) بواقع 25 سجل في الصفحة، و`?page=N`. السجل الواحد بيرجع `{"data": {...}}`. المبالغ أعداد صحيحة بأصغر وحدة (`amount_cents`) مع `currency` من 3 حروف (الافتراضي `EGP`).
 
-الجدول الكامل للمسارات في القسم الإنجليزي فوق. الفلاتر زي `?q=` و`?status=` و`?company_id=` و`?stage_id=` و`?open=true` شغالة على القوائم. وأمر `PATCH` بيقبل الحقول اللي بتبعتها بس، و`null` بيمسح الحقل الاختياري.
+الجدول الكامل للمسارات في القسم الإنجليزي فوق. الفلاتر زي `?q=` و`?status=` و`?company_id=` و`?stage_id=` و`?open=true` شغالة على القوائم. وأمر `PATCH` بيقبل الحقول اللي بتبعتها بس، و`null` بيمسح الحقل الاختياري. القراءة متاحة لكل الأدوار، وPOST وPATCH وPUT وإكمال الأنشطة محتاجة `admin` أو `member`، وDELETE محتاج `admin`.
 
 ## تغيير قاعدة البيانات
 
 الافتراضي SQLite. للتحويل لـ MySQL أو MariaDB غيّر الـ driver في `bootstrap/app.go` (استورد `go.laravel.com/db/mysql` واستخدم `mysql.Driver`)، وشغّل `go mod tidy`، وغيّر `DATABASE_URL` في `.env` (مثلا `mysql://user:pass@127.0.0.1/midad_crm`، و`mariadb://` لـ MariaDB، و`postgres://` لـ PostgreSQL). الـ migrations شغالة على كل القواعد المدعومة. الاختبارات بتنسخ القاعدة لقواعد اختبار مرقمة، فمستخدم الاختبار لازم يقدر ينشئ قواعد.
 
-## المصادقة حاليا
+## المصادقة
 
-المصادقة بتوكن Bearer بيتحقق منه request guard (`handlers/apitokens`). كل توكن له صلاحية كاملة ومفيش تسجيل مستخدمين أو أدوار لسه. شريحة قادمة هتقوّي ده بمستخدمين وأدوار ونطاقات وانتهاء للتوكن وتحديد معدل الطلبات.
+المصادقة بتوكن Bearer بيتحقق منه request guard (`handlers/apitokens`)، وفوقه middleware للأدوار (`middleware/access.go`): `CanWrite` للتعديلات و`CanDelete` للحذف. التوكنات متخزنة كـ SHA-256 hash، وبتنتهي بعد `--days` (90 يوم افتراضيا)، وبتسجّل `last_used_at`. الـ API محدود بـ 300 طلب في الدقيقة لكل عميل. لسه مفيش تسجيل دخول من المتصفح؛ ده جاي مع شريحة الواجهة.
 
 ## الشريحة التالية: الواجهة
 

@@ -63,7 +63,7 @@ func TestACompanyCanBeUpdatedPartially(t *testing.T) {
 
 func TestACompanyCanBeDeleted(t *testing.T) {
 	client := tests.New(t)
-	user := client.Create(factories.User)
+	user := client.Create(factories.User.State(withRole(models.RoleAdmin)))
 	company := client.Create(factories.Company)
 
 	client.ActingAs(&user).DeleteJSON("/api/v1/companies/" + itoa(company.ID)).AssertNoContent()
