@@ -49,4 +49,7 @@ expect "invalid contact"        422 -H "$AUTH" -H 'Content-Type: application/jso
 expect "create deal"            201 -H "$AUTH" -H 'Content-Type: application/json' -d '{"title":"Smoke deal","amount_cents":100000}' "$BASE/deals"
 expect "move deal to Won"       200 -X PUT -H "$AUTH" -H 'Content-Type: application/json' -d '{"pipeline_stage_id":5}' "$BASE/deals/3/stage"
 expect "log activity"           201 -H "$AUTH" -H 'Content-Type: application/json' -d '{"kind":"note","subject":"Smoke","deal_id":3}' "$BASE/activities"
+expect "login page"             200 "http://127.0.0.1:${PORT}/login"
+expect "dashboard needs login"  302 "http://127.0.0.1:${PORT}/"
+expect "app-api needs login"    401 -H 'Accept: application/json' "http://127.0.0.1:${PORT}/app-api/summary"
 echo "smoke test passed"

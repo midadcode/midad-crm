@@ -4,7 +4,7 @@
 
 A CRM for small teams, built with the official [Laravel for Go](https://laravel.com/go/docs/installation) framework. Contacts, companies, deals on a pipeline, and a timeline of activities.
 
-> **Status: slice 1 of the build, the JSON API.** Laravel for Go is in beta (pre-1.0), so the framework version is pinned in `go.mod` (`go.laravel.com v0.1.2`) and everything here is covered by tests. The animated web UI comes in the next slice.
+> **Status: slice 1 (JSON API) plus slice 2 (web UI).** Laravel for Go is in beta (pre-1.0), so the framework version is pinned in `go.mod` (`go.laravel.com v0.1.2`) and everything here is covered by tests. The web UI is in `resources/js`.
 
 ## What slice 1 includes
 
@@ -82,21 +82,19 @@ then run `go mod tidy` and point `.env` at the server, for example `DATABASE_URL
 
 Authentication is a bearer token checked by a request guard (`handlers/apitokens`). Every token has full access, and there is no sign-up or roles yet. A later slice hardens this with users and roles, token scopes and expiry, and rate limiting.
 
-## What the UI slice needs
+## Web UI
 
-The next slice builds the web app on this API, with Inertia, React, and Tailwind from the framework's starter kit, and animation that feels designed rather than generated. It will use:
+Inertia, React, and Tailwind. Arabic by default with an English toggle (stored in the browser), right-to-left layout through logical CSS properties, and a warm paper-and-graphite theme.
 
-- `GET /pipeline` for the kanban board and `PUT /deals/{id}/stage` for drag and drop.
-- `GET /summary` for the dashboard cards.
-- The list endpoints with `?q=` for search-as-you-type tables.
-- The activity timeline on the deal, contact, and company pages.
-- Session login (the framework's `auth.Session`) in front of the pages, so the browser does not hold an API token.
-- Arabic and English with right-to-left layout.
+- Pages: dashboard, drag-and-drop pipeline board, deals, contacts, companies, activities, and record pages with timelines and edit drawers.
+- The pages call the same JSON handlers as the API, mounted under `/app-api` behind the session, with the CSRF token in the `X-CSRF-TOKEN` header. API tokens are not used in the browser.
+- Build: `npm ci && npm run build`. Check types with `npm run types:check`.
+- Sign in at `/login`. The seeder creates `admin@midad.dev` (dev only, change it). Set a real password with `./app crm:password EMAIL PASSWORD`.
 
 ## Roadmap
 
 1. API: contacts, companies, deals, activities (this slice).
-2. Web UI: dashboard, pipeline board, record pages, login, Arabic and English.
+2. Web UI: dashboard, pipeline board, record pages, login, Arabic and English (this slice).
 3. Users, roles, and teams. Record ownership and permissions.
 4. Tasks and reminders, email logging, import and export (CSV).
 5. Products and quotes, invoices, and reports.
@@ -164,9 +162,9 @@ go test ./...
 
 المصادقة بتوكن Bearer بيتحقق منه request guard (`handlers/apitokens`). كل توكن له صلاحية كاملة ومفيش تسجيل مستخدمين أو أدوار لسه. شريحة قادمة هتقوّي ده بمستخدمين وأدوار ونطاقات وانتهاء للتوكن وتحديد معدل الطلبات.
 
-## الشريحة التالية: الواجهة
+## الواجهة
 
-هتتبني على الـ API ده بـ Inertia وReact وTailwind من الـ starter kit، بحركة متصممة بإيد مش شكلها مولّد. هتستخدم `/pipeline` للوحة الكانبان مع `PUT /deals/{id}/stage` للسحب والإفلات، و`/summary` لكروت لوحة التحكم، وتسجيل دخول بالـ session، وعربي وإنجليزي مع دعم الاتجاه من اليمين لليسار.
+Inertia وReact وTailwind. عربي افتراضي مع زر للإنجليزي، واتجاه من اليمين لليسار، وتصميم بألوان ورق دافي وجرافيت. الصفحات: لوحة التحكم، مسار المبيعات بالسحب والإفلات، الصفقات، جهات الاتصال، الشركات، الأنشطة، وصفحات التفاصيل مع الخط الزمني. الصفحات بتنادي نفس handlers الـ API تحت `/app-api` بعد تسجيل الدخول بالـ session ومعاها CSRF، من غير توكنات. البناء: `npm ci && npm run build`. الدخول من `/login`، والمستخدم التجريبي `admin@midad.dev` (للتطوير بس)، ولتعيين كلمة سر حقيقية: `./app crm:password EMAIL PASSWORD`.
 
 ## الترخيص
 

@@ -17,6 +17,12 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Frontend
+        run: npm ci && npm run types:check && npm run build
       - name: Format
         run: test -z "$(gofmt -l $(git ls-files '*.go'))"
       - name: Environment
