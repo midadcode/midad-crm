@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Confirm, useDialog } from '@/components/kit/overlays';
 import { X } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
@@ -34,7 +35,8 @@ export function Drawer({
             ? 'inset-x-0 bottom-0 max-h-[85vh] max-w-none rounded-t-3xl'
             : `inset-y-0 ${side === 'end' ? 'end-0' : 'start-0'} ${wide ? 'max-w-[620px]' : 'max-w-[460px]'} max-md:inset-x-0 max-md:top-10 max-md:max-w-none max-md:rounded-t-3xl`;
 
-    return (
+    // Portaled so a transformed or blurred ancestor (sidebar, top bar) cannot trap the fixed layer or recolour it.
+    return createPortal(
         <AnimatePresence>
             {open && (
                 <div className="fixed inset-0 z-[70]">
@@ -72,7 +74,8 @@ export function Drawer({
                     </motion.aside>
                 </div>
             )}
-        </AnimatePresence>
+        </AnimatePresence>,
+        document.body,
     );
 }
 
