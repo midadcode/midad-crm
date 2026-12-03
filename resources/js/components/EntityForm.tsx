@@ -3,13 +3,14 @@ import { ApiError, api } from '@/lib/api';
 import { useI18n, type TKey } from '@/lib/i18n';
 import { Button, cx } from '@/components/ui';
 import { Lookup } from '@/components/Lookup';
+import { Field, FormSection, MoneyInput, SelectInput, TextArea, TextInput } from '@/components/kit/fields';
 import { useToast } from '@/components/Toast';
 import { UserSelect } from '@/components/UserSelect';
 
 export type FieldSpec = {
     name: string;
     label: TKey;
-    type: 'text' | 'email' | 'tel' | 'number' | 'textarea' | 'select' | 'lookup' | 'user' | 'date' | 'datetime';
+    type: 'text' | 'money' | 'email' | 'tel' | 'number' | 'textarea' | 'select' | 'lookup' | 'user' | 'date' | 'datetime';
     required?: boolean;
     options?: Array<{ value: string; label: string }>;
     lookup?: 'companies' | 'contacts' | 'deals';
@@ -18,12 +19,13 @@ export type FieldSpec = {
     half?: boolean;
     dir?: 'ltr';
     step?: string;
+    hint?: TKey;
+    /** Starts a titled group of fields. */
+    section?: TKey;
+    currency?: string;
 };
 
 type Values = Record<string, string | number | null>;
-
-const inputClass =
-    'focus-ring h-11 w-full rounded-lg border bg-card px-3 text-sm transition placeholder:text-faint hover:border-ink/40 focus:border-ink';
 
 function toLocalInput(iso: string | null | undefined, withTime: boolean): string {
     if (!iso) return '';
@@ -81,13 +83,21 @@ export function EntityForm({
 
     const submit = async (e: FormEvent) => {
         e.preventDefault();
+        const missing: Record<string, string[]> = {};
+        for (const f of fields) {
+            if (f.required && (values[f.name] === '' || values[f.name] === null)) missing[f.name] = [t('common.required')];
+        }
+        if (Object.keys(missing).length) {
+            setErrors(missing);
+            return;
+        }
         setBusy(true);
         setErrors({});
 
         const body: Record<string, unknown> = {};
         for (const f of fields) {
             const v = values[f.name];
-            if (f.type === 'number') body[f.name] = v === '' || v === null ? null : Number(v);
+            if (f.type === 'number' || f.type === 'money') body[f.name] = v === '' || v === null ? null : Number(v);
             else if (f.type === 'lookup') body[f.name] = v;
             else if (f.type === 'user') body[f.name] = v === '' || v === null ? null : Number(v);
             else if (f.type === 'datetime') body[f.name] = v ? new Date(String(v)).toISOString() : null;
@@ -114,64 +124,75 @@ export function EntityForm({
 
     const messageFor = (name: string) => errors[name]?.[0] ?? errors[`${name}_cents`]?.[0];
 
+    const control = (f: FieldSpec, error: string | undefined) => {
+        const value = String(values[f.name] ?? '');
+        switch (f.type) {
+            case 'textarea':
+                return <TextArea value={value} invalid={!!error} onChange={(e) => set(f.name, e.target.value)} />;
+            case 'select':
+                return <SelectInput options={f.options ?? []} value={value} invalid={!!error} onChange={(e) => set(f.name, e.target.value)} />;
+            case 'money':
+                return <MoneyInput currency={f.currency} value={value} invalid={!!error} onChange={(e) => set(f.name, e.target.value)} />;
+            case 'user':
+                return <UserSelect value={values[f.name]} onChange={(v) => set(f.name, v)} empty={t('common.unassigned')} invalid={!!error} />;
+            case 'lookup':
+                return (
+                    <Lookup
+                        resource={f.lookup!}
+                        value={values[f.name] as number | null}
+                        initial={record && f.lookupLabel ? f.lookupLabel(record) : null}
+                        onChange={(v) => set(f.name, v)}
+                        invalid={!!error}
+                    />
+                );
+            default:
+                return (
+                    <TextInput
+                        type={f.type === 'datetime' ? 'datetime-local' : f.type}
+                        step={f.step}
+                        dir={f.dir}
+                        value={value}
+                        invalid={!!error}
+                        onChange={(e) => set(f.name, e.target.value)}
+                    />
+                );
+        }
+    };
+
+    const rows: ReactNode[] = [];
+    let group: ReactNode[] | null = null;
+    let groupTitle: TKey | null = null;
+    const flush = () => {
+        if (group && groupTitle) rows.push(<FormSection key={`s-${groupTitle}`} title={t(groupTitle)}>{group}</FormSection>);
+        group = null;
+    };
+    for (const f of fields) {
+        if (f.section) {
+            flush();
+            group = [];
+            groupTitle = f.section;
+        }
+        const error = messageFor(f.name);
+        const node = (
+            <Field
+                key={f.name}
+                label={t(f.label)}
+                hint={f.hint ? t(f.hint) : undefined}
+                error={error}
+                optional={!f.required}
+                optionalLabel={t('common.optional')}
+                className={f.half ? 'col-span-1' : 'col-span-2'}
+            >
+                {control(f, error)}
+            </Field>
+        );
+        (group ?? rows).push(node);
+    }
+    flush();
+
     return (
         <form onSubmit={submit} className="grid grid-cols-2 gap-x-4 gap-y-5" noValidate>
-            {fields.map((f) => {
-                const error = messageFor(f.name);
-                return (
-                    <label key={f.name} className={cx('block', f.half ? 'col-span-1' : 'col-span-2')}>
-                        <span className="mb-1.5 flex items-center justify-between text-[13px] font-medium text-ink/80">
-                            {t(f.label)}
-                            {!f.required && <span className="text-xs font-normal text-faint">{t('common.optional')}</span>}
-                        </span>
-                        {f.type === 'textarea' ? (
-                            <textarea
-                                rows={4}
-                                value={String(values[f.name] ?? '')}
-                                onChange={(e) => set(f.name, e.target.value)}
-                                className={cx(inputClass, 'h-auto py-2.5', error ? 'border-clay' : 'border-line-strong')}
-                            />
-                        ) : f.type === 'select' ? (
-                            <select
-                                value={String(values[f.name] ?? '')}
-                                onChange={(e) => set(f.name, e.target.value)}
-                                className={cx(inputClass, error ? 'border-clay' : 'border-line-strong')}
-                            >
-                                {f.options?.map((o) => (
-                                    <option key={o.value} value={o.value}>
-                                        {o.label}
-                                    </option>
-                                ))}
-                            </select>
-                        ) : f.type === 'user' ? (
-                            <UserSelect
-                                value={values[f.name]}
-                                onChange={(v) => set(f.name, v)}
-                                empty={t('common.unassigned')}
-                                invalid={!!error}
-                            />
-                        ) : f.type === 'lookup' ? (
-                            <Lookup
-                                resource={f.lookup!}
-                                value={values[f.name] as number | null}
-                                initial={record && f.lookupLabel ? f.lookupLabel(record) : null}
-                                onChange={(v) => set(f.name, v)}
-                                invalid={!!error}
-                            />
-                        ) : (
-                            <input
-                                type={f.type === 'datetime' ? 'datetime-local' : f.type}
-                                step={f.step}
-                                dir={f.dir}
-                                value={String(values[f.name] ?? '')}
-                                onChange={(e) => set(f.name, e.target.value)}
-                                className={cx(inputClass, error ? 'border-clay' : 'border-line-strong')}
-                            />
-                        )}
-                        {error && <span className="mt-1.5 block text-xs text-clay">{error}</span>}
-                    </label>
-                );
-            })}
+            {rows}
             {extra}
             <div className="col-span-2 mt-2 flex justify-end gap-2">
                 <Button type="button" variant="ghost" onClick={onCancel}>

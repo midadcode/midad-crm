@@ -2,7 +2,8 @@ import { Head } from '@inertiajs/react';
 import { Plus, Trash2, Pencil, Wallet, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import {
-    Avatar, Badge, Banner, Button, Card, Checkbox, Disclosure, EmptyState, ErrorState, IconButton,
+    Avatar, Badge, Banner, Button, Card, Checkbox, Disclosure, EmptyState, ErrorState, Field, FormSection, IconButton,
+    MoneyInput, MultiSelect, SelectInput, TextArea, TextInput,
     PageHeader, Progress, RadioGroup, Skeleton, Spinner, Stat, StatusPill, Switch, Tabs, Tooltip,
 } from '@/components/kit';
 import { useI18n } from '@/lib/i18n';
@@ -12,7 +13,7 @@ const copy = {
     en: {
         title: 'Component library',
         subtitle: 'Every building block the CRM is composed from, in every state.',
-        buttons: 'Buttons and actions', badges: 'Badges and status', stats: 'Stats', tabs: 'Tabs',
+        forms: 'Form fields', fName: 'Company name', fNameH: 'As it appears on invoices.', fEmail: 'Billing email', fEmailE: 'Enter a valid email address.', fAmount: 'Credit limit', fTags: 'Tags', fTagsP: 'Choose tags', fNote: 'Notes', fStatus: 'Status', fSec: 'Billing', fSecD: 'Used on quotes and invoices.', fDis: 'Account ID', buttons: 'Buttons and actions', badges: 'Badges and status', stats: 'Stats', tabs: 'Tabs',
         feedback: 'Banners and feedback', states: 'Empty, error and loading', controls: 'Selection controls',
         save: 'Save', soft: 'Soft', ghost: 'Ghost', del: 'Delete', busy: 'Saving', add: 'New record', edit: 'Edit', remove: 'Remove',
         revenue: 'Revenue this month', open: 'Open deals', paid: 'paid vs last month', all: 'All', mine: 'Mine', won: 'Won',
@@ -27,7 +28,7 @@ const copy = {
     ar: {
         title: 'مكتبة المكوّنات',
         subtitle: 'كل اللبنات اللي بيتكوّن منها النظام، بكل حالاتها.',
-        buttons: 'الأزرار والإجراءات', badges: 'الشارات والحالات', stats: 'المؤشرات', tabs: 'التبويبات',
+        forms: 'حقول النماذج', fName: 'اسم الشركة', fNameH: 'زي ما يظهر في الفواتير.', fEmail: 'بريد الفوترة', fEmailE: 'اكتب بريداً إلكترونياً صحيحاً.', fAmount: 'الحد الائتماني', fTags: 'الوسوم', fTagsP: 'اختر وسوماً', fNote: 'ملاحظات', fStatus: 'الحالة', fSec: 'الفوترة', fSecD: 'تُستخدم في عروض الأسعار والفواتير.', fDis: 'رقم الحساب', buttons: 'الأزرار والإجراءات', badges: 'الشارات والحالات', stats: 'المؤشرات', tabs: 'التبويبات',
         feedback: 'التنبيهات والرسائل', states: 'الفارغ والخطأ والتحميل', controls: 'عناصر الاختيار',
         save: 'حفظ', soft: 'ثانوي', ghost: 'شفاف', del: 'حذف', busy: 'جارٍ الحفظ', add: 'سجل جديد', edit: 'تعديل', remove: 'إزالة',
         revenue: 'إيراد هذا الشهر', open: 'صفقات مفتوحة', paid: 'مقارنة بالشهر الماضي', all: 'الكل', mine: 'الخاصة بي', won: 'رابحة',
@@ -58,11 +59,29 @@ export default function Gallery() {
     const [check, setCheck] = useState(true);
     const [plan, setPlan] = useState<'monthly' | 'yearly'>('yearly');
     const [banner, setBanner] = useState(true);
+    const [tags, setTags] = useState<string[]>(['vip']);
+    const tagOptions = [{ value: 'vip', label: 'VIP' }, { value: 'export', label: lang === 'ar' ? 'تصدير' : 'Export' }, { value: 'gov', label: lang === 'ar' ? 'حكومي' : 'Government' }];
 
     return (
         <>
             <Head title={c.title} />
             <PageHeader title={c.title} subtitle={c.subtitle} />
+
+            <Section title={c.forms}>
+                <Card className="p-5">
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-5">
+                        <FormSection title={c.fSec} description={c.fSecD}>
+                            <Field label={c.fName} hint={c.fNameH} className="col-span-2 sm:col-span-1"><TextInput defaultValue="Nile Logistics" /></Field>
+                            <Field label={c.fEmail} error={c.fEmailE} className="col-span-2 sm:col-span-1"><TextInput dir="ltr" defaultValue="billing@nile" invalid /></Field>
+                            <Field label={c.fAmount} className="col-span-2 sm:col-span-1"><MoneyInput defaultValue="250000" /></Field>
+                            <Field label={c.fStatus} className="col-span-2 sm:col-span-1"><SelectInput options={[{ value: 'a', label: c.customer }, { value: 'b', label: c.prospect }]} /></Field>
+                            <Field label={c.fTags} className="col-span-2 sm:col-span-1"><MultiSelect value={tags} onChange={setTags} options={tagOptions} placeholder={c.fTagsP} /></Field>
+                            <Field label={c.fDis} optional className="col-span-2 sm:col-span-1"><TextInput disabled defaultValue="ACC-00041" dir="ltr" /></Field>
+                            <Field label={c.fNote} optional className="col-span-2"><TextArea rows={3} /></Field>
+                        </FormSection>
+                    </div>
+                </Card>
+            </Section>
 
             <Section title={c.buttons}>
                 <Card className="flex flex-wrap items-center gap-3 p-5">

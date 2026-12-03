@@ -15,7 +15,7 @@ function ProductForm({ record, onDone, onCancel }: { record: Product | null; onD
     const fields: FieldSpec[] = [
         { name: 'sku', label: 'products.sku', type: 'text', required: true, half: true, dir: 'ltr' },
         { name: 'name', label: 'products.name', type: 'text', required: true, half: true },
-        { name: 'price', label: 'products.price', type: 'number', step: '0.01', required: true, half: true, dir: 'ltr' },
+        { name: 'price', label: 'products.price', type: 'money', required: true, half: true },
         {
             name: 'currency',
             label: 'doc.currency',
