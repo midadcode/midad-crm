@@ -40,13 +40,19 @@ func TestForwardedHeadersAreIgnoredOutsideProduction(t *testing.T) {
 }
 
 func TestProductionTrustsTheProxyAndPinsHTTPS(t *testing.T) {
-	client := tests.New(t, laraveltest.Env(map[string]string{"APP_ENV": "production", "APP_URL": "http://example.com"}))
+	// Pin the session cookie name: it is derived from APP_NAME, which differs
+	// between .env files (CI copies .env.example, a local clone may not).
+	client := tests.New(t, laraveltest.Env(map[string]string{
+		"APP_ENV":        "production",
+		"APP_URL":        "http://example.com",
+		"SESSION_COOKIE": "midad_test_session",
+	}))
 
 	res := client.WithIP("203.0.113.10").WithHeader("X-Forwarded-Proto", "https").
 		Get("/login").AssertOK().
 		AssertHeader("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
 
-	if cookie := res.Cookie("midad_crm_session"); cookie == nil {
+	if cookie := res.Cookie("midad_test_session"); cookie == nil {
 		t.Fatal("expected the session cookie on the login page")
 	} else if !cookie.Secure {
 		t.Error("the session cookie must carry the Secure attribute over HTTPS")
