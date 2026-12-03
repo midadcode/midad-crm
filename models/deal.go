@@ -12,6 +12,7 @@ type Deal struct {
 	CompanyID       *int64     `json:"company_id"`
 	ContactID       *int64     `json:"contact_id"`
 	PipelineStageID int64      `json:"pipeline_stage_id"`
+	OwnerID         *int64     `json:"owner_id"`
 	AmountCents     int64      `json:"amount_cents"`
 	Currency        string     `json:"currency" db:",default"`
 	ExpectedCloseOn *date.Date `json:"expected_close_on"`
@@ -22,6 +23,7 @@ type Deal struct {
 
 	Company       *Company       `json:"company,omitzero" model:"belongs_to"`
 	Contact       *Contact       `json:"contact,omitzero" model:"belongs_to"`
+	Owner         *User          `json:"owner,omitzero" model:"belongs_to"`
 	PipelineStage *PipelineStage `json:"stage,omitzero" model:"belongs_to,foreign_key=pipeline_stage_id"`
 	Activities    []Activity     `json:"activities,omitzero" model:"has_many"`
 }

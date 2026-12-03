@@ -20,7 +20,7 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	deals, err := model.Query[models.Deal]().With("company", "contact").OrderByDesc("amount_cents").OrderBy("id").Get(r)
+	deals, err := model.Query[models.Deal]().With("company", "contact", "owner").OrderByDesc("amount_cents").OrderBy("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}

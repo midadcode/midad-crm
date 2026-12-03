@@ -37,6 +37,41 @@ func TestADealNeedsATitleAndValidReferences(t *testing.T) {
 	}).AssertUnprocessable().AssertInvalid("title", "amount_cents", "company_id", "currency")
 }
 
+func TestDealsHaveOwners(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	admin := client.Create(factories.User.State(withRole(models.RoleAdmin)))
+	member := client.Create(factories.User.State(withRole(models.RoleMember)))
+	stage := client.Create(factories.PipelineStage)
+
+	created := client.ActingAs(&user).PostJSON("/api/v1/deals", map[string]any{
+		"title": "Fleet rollout", "amount_cents": 45000000, "owner_id": admin.ID,
+	}).AssertCreated().
+		AssertJSONPath("data.owner_id", admin.ID)
+	dealID := createdID(created)
+
+	// The owner rides the show response and the pipeline board.
+	client.ActingAs(&user).GetJSON("/api/v1/deals/"+itoa(dealID)).AssertOK().
+		AssertJSONPath("data.owner.id", admin.ID)
+	client.ActingAs(&user).GetJSON("/api/v1/pipeline").AssertOK().
+		AssertSee("Fleet rollout")
+
+	// Ownership changes hands and an unknown user is rejected.
+	client.ActingAs(&user).PatchJSON("/api/v1/deals/"+itoa(dealID), map[string]any{"owner_id": member.ID}).AssertOK().
+		AssertJSONPath("data.owner_id", member.ID)
+	client.ActingAs(&user).PatchJSON("/api/v1/deals/"+itoa(dealID), map[string]any{"owner_id": 999999}).AssertUnprocessable()
+
+	// The list filters by owner.
+	client.ActingAs(&user).GetJSON("/api/v1/deals?owner_id="+itoa(admin.ID)).AssertOK().
+		AssertJSONCount("data", 0)
+	client.ActingAs(&user).GetJSON("/api/v1/deals?owner_id="+itoa(member.ID)).AssertOK().
+		AssertJSONCount("data", 1)
+
+	// Existing deals keep a null owner: factories set none.
+	plain := client.Create(factories.Deal.State(func(_ *factory.Faker, d *models.Deal) { d.PipelineStageID = stage.ID }))
+	client.AssertDatabaseHas("deals", db.Values{"id": plain.ID, "owner_id": nil})
+}
+
 func TestMovingADealToAWonStageClosesItAndLogsIt(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
