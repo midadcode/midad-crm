@@ -1,6 +1,6 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useState, type ComponentType, type ReactNode } from 'react';
 import { CsvTools } from '@/components/CsvTools';
 import { DataTable, Segmented, type Column } from '@/components/DataTable';
 import { Drawer } from '@/components/Drawer';
@@ -36,7 +36,9 @@ export type ResourceConfig<T extends { id: number }> = {
     deleteConfirm: TKey;
     emptyText?: TKey;
     columns: (ui: I18n) => Column<T>[];
-    fields: (ui: I18n) => FieldSpec[];
+    fields?: (ui: I18n) => FieldSpec[];
+    /** Custom form for records that need more than a flat field list (loaded options, nested items). Gets the same props the generated form would. */
+    form?: ComponentType<{ record: Record<string, unknown> | null; onDone: (saved: Record<string, unknown>) => void; onCancel: () => void }>;
     initial?: Record<string, string | number | null>;
     transformIn?: (record: Record<string, unknown>) => Record<string, string | number | null>;
     transformOut?: (values: Record<string, string | number | null>) => Record<string, unknown>;
@@ -190,23 +192,34 @@ export function ResourceList<T extends { id: number }>({ config, embedded }: { c
                 )}
             />
             <Drawer open={editing !== null} title={editing === 'new' ? t(config.newLabel) : t(config.editLabel)} onClose={() => setEditing(null)}>
-                {editing !== null && (
-                    <EntityForm
-                        endpoint={config.endpoint}
-                        id={editing === 'new' ? undefined : editing.id}
-                        record={editing === 'new' ? null : (editing as unknown as Record<string, unknown>)}
-                        fields={config.fields(ui)}
-                        initial={config.initial}
-                        transformIn={config.transformIn}
-                        transformOut={config.transformOut}
-                        onCancel={() => setEditing(null)}
-                        onDone={(saved) => {
-                            setEditing(null);
-                            void reload();
-                            if (editing === 'new' && config.href) router.visit(config.href(saved as unknown as T));
-                        }}
-                    />
-                )}
+                {editing !== null &&
+                    (config.form ? (
+                        <config.form
+                            record={editing === 'new' ? null : (editing as unknown as Record<string, unknown>)}
+                            onCancel={() => setEditing(null)}
+                            onDone={(saved) => {
+                                setEditing(null);
+                                void reload();
+                                if (editing === 'new' && config.href) router.visit(config.href(saved as unknown as T));
+                            }}
+                        />
+                    ) : (
+                        <EntityForm
+                            endpoint={config.endpoint}
+                            id={editing === 'new' ? undefined : editing.id}
+                            record={editing === 'new' ? null : (editing as unknown as Record<string, unknown>)}
+                            fields={config.fields?.(ui) ?? []}
+                            initial={config.initial}
+                            transformIn={config.transformIn}
+                            transformOut={config.transformOut}
+                            onCancel={() => setEditing(null)}
+                            onDone={(saved) => {
+                                setEditing(null);
+                                void reload();
+                                if (editing === 'new' && config.href) router.visit(config.href(saved as unknown as T));
+                            }}
+                        />
+                    ))}
             </Drawer>
             <Confirm
                 open={removing !== null}
@@ -290,7 +303,7 @@ export function ResourceShow<T extends { id: number }>({ config, id, embedded }:
                     endpoint={config.endpoint}
                     id={id}
                     record={row as unknown as Record<string, unknown>}
-                    fields={config.fields(ui)}
+                    fields={config.fields?.(ui) ?? []}
                     initial={config.initial}
                     transformIn={config.transformIn}
                     transformOut={config.transformOut}
