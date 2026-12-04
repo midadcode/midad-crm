@@ -29,8 +29,6 @@ const (
 	RoleViewer = "viewer"
 )
 
-var Roles = []string{RoleAdmin, RoleMember, RoleViewer}
-
 func (u User) CanWrite() bool {
 	return u.Role == RoleAdmin || u.Role == RoleMember
 }

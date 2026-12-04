@@ -2,7 +2,6 @@ package quotes
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"go.laravel.com/date"
@@ -14,7 +13,9 @@ import (
 
 	"app/custom"
 	"app/filters"
+	"app/listing"
 	"app/models"
+	"app/pricing"
 )
 
 // FilterSpec is the quote list's filterable fields, served to the filter
@@ -35,11 +36,7 @@ var FilterSpec = filters.Spec{
 // Filters lists the filterable fields and operators for the UI's filter
 // builder, custom fields included.
 func Filters(r *web.Request) *web.Response {
-	spec, _, err := custom.FilterSpec(r, custom.Quotes, FilterSpec)
-	if err != nil {
-		return web.Fail(err)
-	}
-	return web.JSON(map[string]any{"data": filters.Meta(spec)})
+	return listing.Filters(r, custom.Quotes, FilterSpec)
 }
 
 func setCustom(quote *models.Quote, values map[string]any) {
@@ -50,30 +47,6 @@ func attach(r *web.Request, defs []models.FieldDefinition, items []models.Quote)
 	return custom.Attach(r, defs, items, func(q *models.Quote) int64 { return q.ID }, setCustom)
 }
 
-type ItemInput struct {
-	ProductID      *int64 `json:"product_id"`
-	Description    string `json:"description"`
-	Quantity       int64  `json:"quantity"`
-	UnitPriceCents int64  `json:"unit_price_cents"`
-}
-
-func Total(items []ItemInput) (int64, string) {
-	var total int64
-	for i, item := range items {
-		if item.Description == "" {
-			return 0, fmt.Sprintf("Item %d needs a description.", i+1)
-		}
-		if item.Quantity <= 0 {
-			return 0, fmt.Sprintf("Item %d needs a quantity of at least 1.", i+1)
-		}
-		if item.UnitPriceCents < 0 {
-			return 0, fmt.Sprintf("Item %d has a negative price.", i+1)
-		}
-		total += item.Quantity * item.UnitPriceCents
-	}
-	return total, ""
-}
-
 type StoreQuote struct {
 	CompanyID  *int64         `json:"company_id"`
 	ContactID  *int64         `json:"contact_id"`
@@ -81,7 +54,7 @@ type StoreQuote struct {
 	Currency   string         `json:"currency"`
 	ValidUntil *date.Date     `json:"valid_until"`
 	Notes      *string        `json:"notes"`
-	Items      []ItemInput    `json:"items"`
+	Items      []pricing.Item `json:"items"`
 	Custom     map[string]any `json:"custom"`
 }
 
@@ -101,7 +74,7 @@ type UpdateQuote struct {
 	DealID     validation.Sometimes[*int64]     `json:"deal_id"`
 	ValidUntil validation.Sometimes[*date.Date] `json:"valid_until"`
 	Notes      validation.Sometimes[*string]    `json:"notes"`
-	Items      []ItemInput                      `json:"items"`
+	Items      []pricing.Item                   `json:"items"`
 	Custom     map[string]any                   `json:"custom"`
 }
 
@@ -115,40 +88,15 @@ func (f *UpdateQuote) Rules() validation.Rules {
 }
 
 func Index(r *web.Request) *web.Response {
-	spec, defs, err := custom.FilterSpec(r, custom.Quotes, FilterSpec)
-	if err != nil {
-		return web.Fail(err)
-	}
-	clauses, err := filters.Parse(r.URL.Query(), spec)
-	if err != nil {
-		var invalid *filters.Error
-		if errors.As(err, &invalid) {
-			return web.Invalid(invalid.Field, invalid.Message)
-		}
-		return web.Fail(err)
-	}
-
-	query := model.Query[models.Quote]().With("company", "contact").Latest("created_at").OrderByDesc("id")
-	query = filters.Apply(query, clauses)
-	if sort := r.URL.Query().Get("sort"); sort != "" {
-		var ok bool
-		query = query.Reorder()
-		if query, ok = filters.Order(query, "quotes", sort, spec); !ok {
-			return web.Invalid("sort", "The sort field is not filterable on this module.")
-		}
-	}
-
-	page, err := query.Paginate(r, r.Page(25))
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	items := page.Items()
-	if err := attach(r, defs, items); err != nil {
-		return web.Fail(err)
-	}
-
-	return web.JSON(page)
+	return listing.Handle(r, listing.Query[models.Quote]{
+		Module: custom.Quotes,
+		Spec:   FilterSpec,
+		Default: func() *model.Builder[models.Quote] {
+			return model.Query[models.Quote]().With("company", "contact").Latest("created_at").OrderByDesc("id")
+		},
+		Search: nil,
+		Attach: attach,
+	})
 }
 
 func Show(r *web.Request) *web.Response {
@@ -183,7 +131,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Invalid("company_id", "A quote needs a company or a contact.")
 	}
 
-	total, problem := Total(form.Items)
+	total, problem := pricing.Total(form.Items)
 	if problem != "" {
 		return web.Invalid("items", problem)
 	}
@@ -265,7 +213,7 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	if form.Items != nil {
-		total, problem := Total(form.Items)
+		total, problem := pricing.Total(form.Items)
 		if problem != "" {
 			return web.Invalid("items", problem)
 		}

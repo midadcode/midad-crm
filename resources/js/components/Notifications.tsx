@@ -63,7 +63,7 @@ export function NotificationsButton({ className }: { className?: string }) {
         >
             <Bell size={16} />
             {overdue > 0 && (
-                <span className="absolute end-0.5 top-0.5 grid min-w-4 place-items-center rounded-full bg-clay px-1 text-[10px] font-semibold leading-4 text-white tabular-nums">{number(overdue)}</span>
+                <span className="absolute end-0.5 top-0.5 grid min-w-4 place-items-center rounded-full bg-clay px-1 text-[10px] font-semibold leading-4 text-on-accent tabular-nums">{number(overdue)}</span>
             )}
         </button>
     );

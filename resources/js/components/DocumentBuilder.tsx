@@ -17,7 +17,7 @@ type Line = {
 };
 
 const input =
-  "focus-ring h-11 w-full rounded-lg border border-line-strong bg-card px-3 text-sm transition placeholder:text-faint hover:border-ink/40 focus:border-ink";
+  "focus-ring h-11 w-full rounded-lg border border-control bg-card px-3 text-sm transition placeholder:text-faint hover:border-ink/40 focus:border-ink";
 const currencies = ["EGP", "USD", "EUR", "SAR", "AED"];
 
 const toCents = (v: string) => Math.round((Number(v) || 0) * 100);

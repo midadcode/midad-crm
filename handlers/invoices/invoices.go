@@ -2,7 +2,6 @@ package invoices
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"go.laravel.com/date"
@@ -14,8 +13,9 @@ import (
 
 	"app/custom"
 	"app/filters"
-	"app/handlers/quotes"
+	"app/listing"
 	"app/models"
+	"app/pricing"
 )
 
 // FilterSpec is the invoice list's filterable fields, served to the filter
@@ -38,11 +38,7 @@ var FilterSpec = filters.Spec{
 // Filters lists the filterable fields and operators for the UI's filter
 // builder, custom fields included.
 func Filters(r *web.Request) *web.Response {
-	spec, _, err := custom.FilterSpec(r, custom.Invoices, FilterSpec)
-	if err != nil {
-		return web.Fail(err)
-	}
-	return web.JSON(map[string]any{"data": filters.Meta(spec)})
+	return listing.Filters(r, custom.Invoices, FilterSpec)
 }
 
 func setCustom(invoice *models.Invoice, values map[string]any) {
@@ -54,14 +50,14 @@ func attach(r *web.Request, defs []models.FieldDefinition, items []models.Invoic
 }
 
 type StoreInvoice struct {
-	CompanyID *int64             `json:"company_id"`
-	ContactID *int64             `json:"contact_id"`
-	DealID    *int64             `json:"deal_id"`
-	Currency  string             `json:"currency"`
-	DueOn     *date.Date         `json:"due_on"`
-	Notes     *string            `json:"notes"`
-	Items     []quotes.ItemInput `json:"items"`
-	Custom    map[string]any     `json:"custom"`
+	CompanyID *int64         `json:"company_id"`
+	ContactID *int64         `json:"contact_id"`
+	DealID    *int64         `json:"deal_id"`
+	Currency  string         `json:"currency"`
+	DueOn     *date.Date     `json:"due_on"`
+	Notes     *string        `json:"notes"`
+	Items     []pricing.Item `json:"items"`
+	Custom    map[string]any `json:"custom"`
 }
 
 func (f *StoreInvoice) Rules() validation.Rules {
@@ -80,7 +76,7 @@ type UpdateInvoice struct {
 	DealID    validation.Sometimes[*int64]     `json:"deal_id"`
 	DueOn     validation.Sometimes[*date.Date] `json:"due_on"`
 	Notes     validation.Sometimes[*string]    `json:"notes"`
-	Items     []quotes.ItemInput               `json:"items"`
+	Items     []pricing.Item                   `json:"items"`
 	Custom    map[string]any                   `json:"custom"`
 }
 
@@ -94,40 +90,15 @@ func (f *UpdateInvoice) Rules() validation.Rules {
 }
 
 func Index(r *web.Request) *web.Response {
-	spec, defs, err := custom.FilterSpec(r, custom.Invoices, FilterSpec)
-	if err != nil {
-		return web.Fail(err)
-	}
-	clauses, err := filters.Parse(r.URL.Query(), spec)
-	if err != nil {
-		var invalid *filters.Error
-		if errors.As(err, &invalid) {
-			return web.Invalid(invalid.Field, invalid.Message)
-		}
-		return web.Fail(err)
-	}
-
-	query := model.Query[models.Invoice]().With("company", "contact").Latest("created_at").OrderByDesc("id")
-	query = filters.Apply(query, clauses)
-	if sort := r.URL.Query().Get("sort"); sort != "" {
-		var ok bool
-		query = query.Reorder()
-		if query, ok = filters.Order(query, "invoices", sort, spec); !ok {
-			return web.Invalid("sort", "The sort field is not filterable on this module.")
-		}
-	}
-
-	page, err := query.Paginate(r, r.Page(25))
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	items := page.Items()
-	if err := attach(r, defs, items); err != nil {
-		return web.Fail(err)
-	}
-
-	return web.JSON(page)
+	return listing.Handle(r, listing.Query[models.Invoice]{
+		Module: custom.Invoices,
+		Spec:   FilterSpec,
+		Default: func() *model.Builder[models.Invoice] {
+			return model.Query[models.Invoice]().With("company", "contact").Latest("created_at").OrderByDesc("id")
+		},
+		Search: nil,
+		Attach: attach,
+	})
 }
 
 func Show(r *web.Request) *web.Response {
@@ -149,7 +120,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Invalid("company_id", "An invoice needs a company or a contact.")
 	}
 
-	total, problem := quotes.Total(form.Items)
+	total, problem := pricing.Total(form.Items)
 	if problem != "" {
 		return web.Invalid("items", problem)
 	}
@@ -214,9 +185,9 @@ func FromQuote(r *web.Request) *web.Response {
 		if err := model.Create(ctx, &invoice); err != nil {
 			return err
 		}
-		lines := make([]quotes.ItemInput, len(items))
+		lines := make([]pricing.Item, len(items))
 		for i, item := range items {
-			lines[i] = quotes.ItemInput{
+			lines[i] = pricing.Item{
 				ProductID: item.ProductID, Description: item.Description,
 				Quantity: item.Quantity, UnitPriceCents: item.UnitPriceCents,
 			}
@@ -260,7 +231,7 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	if form.Items != nil {
-		total, problem := quotes.Total(form.Items)
+		total, problem := pricing.Total(form.Items)
 		if problem != "" {
 			return web.Invalid("items", problem)
 		}
@@ -363,14 +334,14 @@ func transition(r *web.Request, from, to string, extra db.Values) *web.Response 
 	return show(r, invoice.ID, false)
 }
 
-func numberItems(ctx context.Context, invoice *models.Invoice, inputs []quotes.ItemInput) error {
+func numberItems(ctx context.Context, invoice *models.Invoice, inputs []pricing.Item) error {
 	if err := model.Update(ctx, invoice, db.Values{"number": fmt.Sprintf("INV-%04d", invoice.ID)}); err != nil {
 		return err
 	}
 	return createItems(ctx, invoice.ID, inputs)
 }
 
-func createItems(ctx context.Context, invoiceID int64, inputs []quotes.ItemInput) error {
+func createItems(ctx context.Context, invoiceID int64, inputs []pricing.Item) error {
 	items := make([]models.InvoiceItem, len(inputs))
 	for i, input := range inputs {
 		items[i] = models.InvoiceItem{

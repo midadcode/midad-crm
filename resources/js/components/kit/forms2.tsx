@@ -201,7 +201,7 @@ export function DateRangePicker({ id, value, onChange, placeholder, label }: { i
     };
     return (
         <div ref={root} className="relative">
-            <button id={id} type="button" aria-label={label} aria-expanded={open} onClick={() => setOpen(!open)} className={cx('focus-ring flex h-10 w-full items-center rounded-lg border border-line bg-card px-3 text-start text-sm hover:border-line-strong', !value.from && 'text-faint')}>
+            <button id={id} type="button" aria-label={label} aria-expanded={open} onClick={() => setOpen(!open)} className={cx('focus-ring flex h-10 w-full items-center rounded-lg border border-control bg-card px-3 text-start text-sm hover:border-ink', !value.from && 'text-faint')}>
                 {text}
             </button>
             <AnimatePresence>

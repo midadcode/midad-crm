@@ -133,12 +133,12 @@ export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
 
     return (
         <span
-            className="grid shrink-0 place-items-center rounded-full font-semibold text-white/95"
+            className="grid shrink-0 place-items-center rounded-full font-semibold text-white"
             style={{
                 width: size,
                 height: size,
                 fontSize: size * 0.38,
-                background: `hsl(${hue} 28% 38%)`,
+                background: `hsl(${hue} 28% 34%)`,
             }}
         >
             {initials}

@@ -244,7 +244,7 @@ export function DatePicker({ id, value, onChange, placeholder, label, min, max, 
                     aria-haspopup="dialog"
                     aria-expanded={open}
                     onClick={() => setOpen(!open)}
-                    className={cx('focus-ring flex w-full items-center gap-2 rounded-lg border border-line bg-card px-3 text-sm transition-colors hover:border-line-strong', compact ? 'h-9' : 'h-10', !value && 'text-faint')}
+                    className={cx('focus-ring flex w-full items-center gap-2 rounded-lg border border-control bg-card px-3 text-sm transition-colors hover:border-ink', compact ? 'h-9' : 'h-10', !value && 'text-faint')}
                 >
                     <CalendarDays size={16} className="text-muted" />
                     <span className="flex-1 whitespace-nowrap text-start">{text}</span>
@@ -267,7 +267,7 @@ export function DatePicker({ id, value, onChange, placeholder, label, min, max, 
 export function TimePicker({ value, onChange, label, step = 15 }: { value: string; onChange: (v: string) => void; label: string; step?: number }) {
     const { number } = useI18n();
     const [h, m] = (value || '09:00').split(':').map(Number);
-    const sel = 'focus-ring h-10 rounded-lg border border-line bg-card px-2 text-sm tabular-nums transition-colors hover:border-line-strong';
+    const sel = 'focus-ring h-10 rounded-lg border border-control bg-card px-2 text-sm tabular-nums transition-colors hover:border-ink';
     const pad = (n: number) => String(n).padStart(2, '0');
     return (
         <div role="group" aria-label={label} className="inline-flex items-center gap-1.5" dir="ltr">

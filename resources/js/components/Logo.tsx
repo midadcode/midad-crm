@@ -14,7 +14,7 @@ export function Wordmark({ light = false }: { light?: boolean }) {
             <PencilMark />
             <span className={`text-[17px] font-semibold tracking-tight ${light ? 'text-cream' : 'text-ink'}`}>
                 مداد
-                <span className={`ms-1.5 text-[11px] font-medium tracking-[0.18em] ${light ? 'text-faint' : 'text-muted'}`}>
+                <span className={`ms-1.5 text-[11px] font-medium tracking-[0.18em] ${light ? 'text-night-faint' : 'text-muted'}`}>
                     CRM
                 </span>
             </span>

@@ -11,8 +11,6 @@ import (
 	"app/models"
 )
 
-var DueFilters = []string{"overdue", "today", "week"}
-
 type Filters struct {
 	AssignedTo string `json:"assigned_to"`
 	Due        string `json:"due"`
