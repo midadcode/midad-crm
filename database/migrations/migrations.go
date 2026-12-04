@@ -20,4 +20,5 @@ var All = []db.Migration{
 	{Name: "2026_12_03_220100_create_quotes_tables", Run: createQuotesTables},
 	{Name: "2026_12_03_220200_create_invoices_tables", Run: createInvoicesTables},
 	{Name: "2026_12_04_000000_add_owner_to_deals_table", Run: addOwnerToDealsTable},
+	{Name: "2026_12_04_010000_create_saved_views_table", Run: createSavedViewsTable},
 }

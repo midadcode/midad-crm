@@ -13,9 +13,9 @@ import (
 	"app/models"
 )
 
-// filterSpec is the company list's filterable fields, served to the filter
+// FilterSpec is the company list's filterable fields, served to the filter
 // builder at /companies/filters and applied by Index.
-var filterSpec = filters.Spec{
+var FilterSpec = filters.Spec{
 	"name":       {Column: "name", Kind: filters.String},
 	"domain":     {Column: "domain", Kind: filters.String},
 	"industry":   {Column: "industry", Kind: filters.String},
@@ -30,7 +30,7 @@ var filterSpec = filters.Spec{
 // Filters lists the filterable fields and operators for the UI's filter
 // builder.
 func Filters(r *web.Request) *web.Response {
-	return web.JSON(map[string]any{"data": filters.Meta(filterSpec)})
+	return web.JSON(map[string]any{"data": filters.Meta(FilterSpec)})
 }
 
 type listQuery struct {
@@ -94,7 +94,7 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	clauses, err := filters.Parse(r.URL.Query(), filterSpec)
+	clauses, err := filters.Parse(r.URL.Query(), FilterSpec)
 	if err != nil {
 		var invalid *filters.Error
 		if errors.As(err, &invalid) {

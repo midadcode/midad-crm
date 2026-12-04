@@ -16,10 +16,10 @@ import (
 	"app/models"
 )
 
-// filterSpec is the deal list's filterable fields, served to the filter
+// FilterSpec is the deal list's filterable fields, served to the filter
 // builder at /deals/filters and applied by Index. status and stage_id stay
 // module-specific parameters: status maps stage kinds to stage IDs.
-var filterSpec = filters.Spec{
+var FilterSpec = filters.Spec{
 	"title":             {Column: "title", Kind: filters.String},
 	"amount_cents":      {Column: "amount_cents", Kind: filters.Integer},
 	"currency":          {Column: "currency", Kind: filters.String},
@@ -36,7 +36,7 @@ var filterSpec = filters.Spec{
 // Filters lists the filterable fields and operators for the UI's filter
 // builder.
 func Filters(r *web.Request) *web.Response {
-	return web.JSON(map[string]any{"data": filters.Meta(filterSpec)})
+	return web.JSON(map[string]any{"data": filters.Meta(FilterSpec)})
 }
 
 type listQuery struct {
@@ -101,7 +101,7 @@ func Index(r *web.Request) *web.Response {
 	if input.Status != "" && !slices.Contains(models.StageKinds, input.Status) {
 		return web.Invalid("status", "The selected status is invalid.")
 	}
-	clauses, err := filters.Parse(r.URL.Query(), filterSpec)
+	clauses, err := filters.Parse(r.URL.Query(), FilterSpec)
 	if err != nil {
 		var invalid *filters.Error
 		if errors.As(err, &invalid) {
