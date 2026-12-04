@@ -570,7 +570,7 @@ func TestCustomFieldsFilterSortAndRoundTripThroughCsv(t *testing.T) {
 		AssertJSONCount("data", 1).
 		AssertJSONPath("data.0.custom.region", "Cairo")
 	client.ActingAs(&admin).GetJSON("/api/v1/contacts?region=Cairo&status=lead").AssertOK().AssertJSONCount("data", 1)
-	client.ActingAs(&admin).GetJSON("/api/v1/contacts?region=Cairo&status=won").AssertOK().AssertJSONCount("data", 0)
+	client.ActingAs(&admin).GetJSON("/api/v1/contacts?region=Cairo&status=churned").AssertOK().AssertJSONCount("data", 0)
 	client.ActingAs(&admin).GetJSON("/api/v1/contacts?seats[gte]=10").AssertOK().
 		AssertJSONCount("data", 1).
 		AssertJSONPath("data.0.email", "cairo@example.com")
