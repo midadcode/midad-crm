@@ -1,6 +1,7 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { LayoutGroup, MotionConfig, motion } from 'motion/react';
 import {
+    BarChart3,
     Building2,
     CalendarCheck2,
     ChevronsLeft,
@@ -38,6 +39,7 @@ const items: Array<{ href: string; key: TKey; icon: LucideIcon; match: (p: strin
     { href: '/quotes', key: 'nav.quotes', icon: FileText, match: (p) => p.startsWith('/quotes') },
     { href: '/invoices', key: 'nav.invoices', icon: Receipt, match: (p) => p.startsWith('/invoices') },
     { href: '/tasks', key: 'nav.tasks', icon: ListTodo, match: (p) => p.startsWith('/tasks') },
+    { href: '/reports', key: 'nav.reports', icon: BarChart3, match: (p) => p.startsWith('/reports') },
     { href: '/activities', key: 'nav.activities', icon: CalendarCheck2, match: (p) => p.startsWith('/activities') },
 ];
 

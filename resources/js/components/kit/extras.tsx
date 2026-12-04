@@ -132,8 +132,7 @@ const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.g
 export const toISODate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 export function Calendar({ value, onChange, min, max }: { value: Date | null; onChange: (d: Date) => void; min?: Date; max?: Date }) {
-    const { lang } = useI18n();
-    const loc = lang === 'ar' ? 'ar-EG' : 'en-GB';
+    const { lang, locale: loc } = useI18n();
     const [view, setView] = useState(() => new Date((value ?? new Date()).getFullYear(), (value ?? new Date()).getMonth(), 1));
     const [dir, setDir] = useState(1);
     const start = lang === 'ar' ? 6 : 1; // Saturday in Egypt, Monday in the English UI
@@ -226,9 +225,9 @@ export function Popover({ open, onClose, trigger, children }: { open: boolean; o
 }
 
 export function DatePicker({ id, value, onChange, placeholder, label, min, max }: { id?: string; value: Date | null; onChange: (d: Date | null) => void; placeholder: string; label: string; min?: Date; max?: Date }) {
-    const { lang } = useI18n();
+    const { date } = useI18n();
     const [open, setOpen] = useState(false);
-    const text = value ? new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium' }).format(value) : placeholder;
+    const text = value ? date(value.toISOString()) : placeholder;
     return (
         <Popover
             open={open}
