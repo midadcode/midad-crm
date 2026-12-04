@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/custom"
 	"app/filters"
 	"app/models"
 )
@@ -32,9 +33,21 @@ var FilterSpec = filters.Spec{
 }
 
 // Filters lists the filterable fields and operators for the UI's filter
-// builder.
+// builder, custom fields included.
 func Filters(r *web.Request) *web.Response {
-	return web.JSON(map[string]any{"data": filters.Meta(FilterSpec)})
+	spec, _, err := custom.FilterSpec(r, custom.Quotes, FilterSpec)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(map[string]any{"data": filters.Meta(spec)})
+}
+
+func setCustom(quote *models.Quote, values map[string]any) {
+	quote.Custom = values
+}
+
+func attach(r *web.Request, defs []models.FieldDefinition, items []models.Quote) error {
+	return custom.Attach(r, defs, items, func(q *models.Quote) int64 { return q.ID }, setCustom)
 }
 
 type ItemInput struct {
@@ -62,13 +75,14 @@ func Total(items []ItemInput) (int64, string) {
 }
 
 type StoreQuote struct {
-	CompanyID  *int64      `json:"company_id"`
-	ContactID  *int64      `json:"contact_id"`
-	DealID     *int64      `json:"deal_id"`
-	Currency   string      `json:"currency"`
-	ValidUntil *date.Date  `json:"valid_until"`
-	Notes      *string     `json:"notes"`
-	Items      []ItemInput `json:"items"`
+	CompanyID  *int64         `json:"company_id"`
+	ContactID  *int64         `json:"contact_id"`
+	DealID     *int64         `json:"deal_id"`
+	Currency   string         `json:"currency"`
+	ValidUntil *date.Date     `json:"valid_until"`
+	Notes      *string        `json:"notes"`
+	Items      []ItemInput    `json:"items"`
+	Custom     map[string]any `json:"custom"`
 }
 
 func (f *StoreQuote) Rules() validation.Rules {
@@ -88,6 +102,7 @@ type UpdateQuote struct {
 	ValidUntil validation.Sometimes[*date.Date] `json:"valid_until"`
 	Notes      validation.Sometimes[*string]    `json:"notes"`
 	Items      []ItemInput                      `json:"items"`
+	Custom     map[string]any                   `json:"custom"`
 }
 
 func (f *UpdateQuote) Rules() validation.Rules {
@@ -100,7 +115,11 @@ func (f *UpdateQuote) Rules() validation.Rules {
 }
 
 func Index(r *web.Request) *web.Response {
-	clauses, err := filters.Parse(r.URL.Query(), FilterSpec)
+	spec, defs, err := custom.FilterSpec(r, custom.Quotes, FilterSpec)
+	if err != nil {
+		return web.Fail(err)
+	}
+	clauses, err := filters.Parse(r.URL.Query(), spec)
 	if err != nil {
 		var invalid *filters.Error
 		if errors.As(err, &invalid) {
@@ -111,9 +130,21 @@ func Index(r *web.Request) *web.Response {
 
 	query := model.Query[models.Quote]().With("company", "contact").Latest("created_at").OrderByDesc("id")
 	query = filters.Apply(query, clauses)
+	if sort := r.URL.Query().Get("sort"); sort != "" {
+		var ok bool
+		query = query.Reorder()
+		if query, ok = filters.Order(query, "quotes", sort, spec); !ok {
+			return web.Invalid("sort", "The sort field is not filterable on this module.")
+		}
+	}
 
 	page, err := query.Paginate(r, r.Page(25))
 	if err != nil {
+		return web.Fail(err)
+	}
+
+	items := page.Items()
+	if err := attach(r, defs, items); err != nil {
 		return web.Fail(err)
 	}
 
@@ -128,6 +159,14 @@ func Show(r *web.Request) *web.Response {
 
 	loaded, err := model.Query[models.Quote]().With("company", "contact", "deal", "items", "items.product").Find(r, quote.ID)
 	if err != nil {
+		return web.Fail(err)
+	}
+
+	defs, err := custom.Definitions(r, custom.Quotes)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := custom.AttachOne(r, defs, &loaded, loaded.ID, setCustom); err != nil {
 		return web.Fail(err)
 	}
 
@@ -147,6 +186,15 @@ func Store(r *web.Request) *web.Response {
 	total, problem := Total(form.Items)
 	if problem != "" {
 		return web.Invalid("items", problem)
+	}
+
+	defs, err := custom.Definitions(r, custom.Quotes)
+	if err != nil {
+		return web.Fail(err)
+	}
+	customValues, invalid := custom.Validate(r, defs, form.Custom, false)
+	if len(invalid) > 0 {
+		return web.InvalidErrors(invalid)
 	}
 
 	currency := form.Currency
@@ -174,9 +222,11 @@ func Store(r *web.Request) *web.Response {
 			}
 		}
 		if len(items) > 0 {
-			return model.CreateMany(ctx, items)
+			if err := model.CreateMany(ctx, items); err != nil {
+				return err
+			}
 		}
-		return nil
+		return custom.Save(ctx, defs, quote.ID, customValues)
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -200,6 +250,15 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	defs, err := custom.Definitions(r, custom.Quotes)
+	if err != nil {
+		return web.Fail(err)
+	}
+	customValues, invalid := custom.Validate(r, defs, form.Custom, true)
+	if len(invalid) > 0 {
+		return web.InvalidErrors(invalid)
+	}
+
 	values := db.Values{
 		"company_id": form.CompanyID, "contact_id": form.ContactID, "deal_id": form.DealID,
 		"valid_until": form.ValidUntil, "notes": form.Notes,
@@ -217,23 +276,24 @@ func Update(r *web.Request) *web.Response {
 		if err := model.Update(ctx, &quote, values); err != nil {
 			return err
 		}
-		if form.Items == nil {
-			return nil
-		}
-		if _, err := model.Query[models.QuoteItem]().WhereEq("quote_id", quote.ID).Delete(ctx); err != nil {
-			return err
-		}
-		items := make([]models.QuoteItem, len(form.Items))
-		for i, input := range form.Items {
-			items[i] = models.QuoteItem{
-				QuoteID: quote.ID, ProductID: input.ProductID, Description: input.Description,
-				Quantity: input.Quantity, UnitPriceCents: input.UnitPriceCents,
+		if form.Items != nil {
+			if _, err := model.Query[models.QuoteItem]().WhereEq("quote_id", quote.ID).Delete(ctx); err != nil {
+				return err
+			}
+			items := make([]models.QuoteItem, len(form.Items))
+			for i, input := range form.Items {
+				items[i] = models.QuoteItem{
+					QuoteID: quote.ID, ProductID: input.ProductID, Description: input.Description,
+					Quantity: input.Quantity, UnitPriceCents: input.UnitPriceCents,
+				}
+			}
+			if len(items) > 0 {
+				if err := model.CreateMany(ctx, items); err != nil {
+					return err
+				}
 			}
 		}
-		if len(items) > 0 {
-			return model.CreateMany(ctx, items)
-		}
-		return nil
+		return custom.Save(ctx, defs, quote.ID, customValues)
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -248,7 +308,13 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := model.Delete(r, &quote); err != nil {
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := model.Delete(ctx, &quote); err != nil {
+			return err
+		}
+		return custom.Delete(ctx, custom.Quotes, quote.ID)
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 
@@ -301,6 +367,13 @@ func transition(r *web.Request, from, to string, extra db.Values) *web.Response 
 func show(r *web.Request, id int64, created bool) *web.Response {
 	loaded, err := model.Query[models.Quote]().With("company", "contact", "deal", "items", "items.product").Find(r, id)
 	if err != nil {
+		return web.Fail(err)
+	}
+	defs, err := custom.Definitions(r, custom.Quotes)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := custom.AttachOne(r, defs, &loaded, loaded.ID, setCustom); err != nil {
 		return web.Fail(err)
 	}
 	if created {

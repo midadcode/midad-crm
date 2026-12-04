@@ -12,4 +12,7 @@ type Product struct {
 	Active      bool      `json:"active" db:",default"`
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
+
+	// Custom holds this record's custom field values, keyed by field key.
+	Custom map[string]any `json:"custom" db:"-"`
 }

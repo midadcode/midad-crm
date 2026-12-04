@@ -7,14 +7,22 @@
 //
 // Supported operators per field kind:
 //
-//	string:   eq, contains, in
-//	integer:  eq, gt, gte, lt, lte, between, in
-//	date:     eq, gt, gte, lt, lte, between        (YYYY-MM-DD)
-//	datetime: eq, gt, gte, lt, lte, between        (RFC3339 or YYYY-MM-DD)
+//	string:       eq, contains, in
+//	number:       eq, gt, gte, lt, lte, between, in
+//	integer:      eq, gt, gte, lt, lte, between, in
+//	boolean:      eq, in
+//	date:         eq, gt, gte, lt, lte, between        (YYYY-MM-DD)
+//	datetime:     eq, gt, gte, lt, lte, between        (RFC3339 or YYYY-MM-DD)
+//	multi_select: eq, contains                          (contains reads a JSON array)
 //
 // A date-only datetime bound covers the whole day: gte and the low between
 // bound start at 00:00:00, lte and the high between bound end at 23:59:59,
 // and gt/lt on a bare date mean after/before that day.
+//
+// A field may also carry a Scope, which points it at a row in another table
+// instead of a column on the queried model. Custom field values are filtered
+// that way, so they accept the same operators and the same validation as
+// built-in fields.
 //
 // Comparisons bind the column directly so indexed columns stay index-usable;
 // contains is a substring match and cannot use an index.
@@ -29,6 +37,7 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 )
 
@@ -37,30 +46,55 @@ import (
 type Kind string
 
 const (
-	String   Kind = "string"
-	Integer  Kind = "integer"
-	Date     Kind = "date"
-	DateTime Kind = "datetime"
+	String      Kind = "string"
+	Number      Kind = "number"
+	Integer     Kind = "integer"
+	Boolean     Kind = "boolean"
+	Date        Kind = "date"
+	DateTime    Kind = "datetime"
+	MultiSelect Kind = "multi_select"
 )
 
 // Field maps one filterable query parameter to a column and value kind.
 type Field struct {
 	Column string
 	Kind   Kind
+	// Scope, when set, filters on a row of another table rather than on a
+	// column of the queried model; Column then names that table's column.
+	Scope *Scope
+}
+
+// Scope points a filter at a related table. A clause matches the models whose
+// ID appears in Scope.Foreign on a row of Scope.Table that satisfies the
+// clause on Column and every condition in Where.
+type Scope struct {
+	Table   string
+	Foreign string
+	Where   map[string]any
 }
 
 // Spec is a module's filterable fields, keyed by query parameter name.
 type Spec map[string]Field
+
+// takesEquality reports whether eq is a meaningful operator for the kind.
+// A multi-select field is an array, so it is matched by contains only.
+func (k Kind) takesEquality() bool {
+	return k != MultiSelect
+}
 
 // operators lists the operators a kind supports besides eq.
 func (k Kind) operators() []string {
 	switch k {
 	case String:
 		return []string{"contains", "in"}
-	case Integer:
+	case Number, Integer:
 		return []string{"gt", "gte", "lt", "lte", "between", "in"}
+	case Boolean:
+		return []string{"in"}
 	case Date, DateTime:
 		return []string{"gt", "gte", "lt", "lte", "between"}
+	case MultiSelect:
+		return []string{"contains"}
 	}
 	return nil
 }
@@ -79,8 +113,10 @@ func (e *Error) Error() string { return e.Message }
 // reach the query builder.
 type Clause struct {
 	column string
+	kind   Kind
 	op     string
 	value  any
+	scope  *Scope
 }
 
 // split parses a query key into field name and operator: "amount[gte]" is
@@ -112,6 +148,9 @@ func Parse(values url.Values, spec Spec) ([]Clause, error) {
 		if op == "" {
 			op = "eq"
 		}
+		if op == "eq" && !field.Kind.takesEquality() {
+			return nil, &Error{Field: key, Message: fmt.Sprintf("Operator %q is not supported for %q.", op, name)}
+		}
 		if op != "eq" && !slices.Contains(field.Kind.operators(), op) {
 			return nil, &Error{Field: key, Message: fmt.Sprintf("Operator %q is not supported for %q.", op, name)}
 		}
@@ -120,7 +159,7 @@ func Parse(values url.Values, spec Spec) ([]Clause, error) {
 		if err != nil {
 			return nil, &Error{Field: key, Message: err.Error()}
 		}
-		clauses = append(clauses, Clause{column: field.Column, op: op, value: value})
+		clauses = append(clauses, Clause{column: field.Column, kind: field.Kind, op: op, value: value, scope: field.Scope})
 	}
 	return clauses, nil
 }
@@ -167,12 +206,31 @@ func parseScalar(field Field, op, raw string) (any, error) {
 			return nil, fmt.Errorf("The %s filter must not be empty.", field.Column)
 		}
 		return raw, nil
+	case Number:
+		value, err := strconv.ParseFloat(raw, 64)
+		if err != nil {
+			return nil, fmt.Errorf("The %s filter must be a number.", field.Column)
+		}
+		return value, nil
 	case Integer:
 		value, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil {
 			return nil, fmt.Errorf("The %s filter must be a whole number.", field.Column)
 		}
 		return value, nil
+	case Boolean:
+		switch strings.ToLower(raw) {
+		case "true", "1":
+			return true, nil
+		case "false", "0":
+			return false, nil
+		}
+		return nil, fmt.Errorf("The %s filter must be true or false.", field.Column)
+	case MultiSelect:
+		if raw == "" {
+			return nil, fmt.Errorf("The %s filter must not be empty.", field.Column)
+		}
+		return raw, nil
 	case Date:
 		value, err := time.Parse("2006-01-02", raw)
 		if err != nil {
@@ -205,28 +263,77 @@ func parseDateTime(column, op, raw string) (any, error) {
 	return day, nil
 }
 
-// Apply adds validated clauses to the query.
+// Apply adds validated clauses to the query. A scoped clause becomes a
+// subquery on the related table, so the model query keeps its own rows and
+// the related table's indexes serve the filter.
 func Apply[T any](query *model.Builder[T], clauses []Clause) *model.Builder[T] {
 	for _, c := range clauses {
-		switch c.op {
-		case "eq":
-			query = query.WhereEq(c.column, c.value)
-		case "contains":
-			query = query.WhereLike(c.column, "%"+c.value.(string)+"%", false)
-		case "gt":
-			query = query.WhereGt(c.column, c.value)
-		case "gte":
-			query = query.WhereGe(c.column, c.value)
-		case "lt":
-			query = query.WhereLt(c.column, c.value)
-		case "lte":
-			query = query.WhereLe(c.column, c.value)
-		case "between":
-			bounds := c.value.([2]any)
-			query = query.WhereBetween(c.column, bounds[0], bounds[1])
-		case "in":
-			query = query.WhereIn(c.column, c.value)
+		if c.scope != nil {
+			query = query.WhereIn("id", c.scope.subquery(c))
+			continue
 		}
+		query = applyBuilder(query, c)
+	}
+	return query
+}
+
+// subquery selects the model IDs that match a scoped clause.
+func (s *Scope) subquery(c Clause) *db.Query {
+	query := db.Table(s.Table).Select(s.Foreign)
+	for _, column := range slices.Sorted(maps.Keys(s.Where)) {
+		query = query.WhereEq(column, s.Where[column])
+	}
+	return applyQuery(query, c)
+}
+
+func applyBuilder[T any](query *model.Builder[T], c Clause) *model.Builder[T] {
+	switch c.op {
+	case "eq":
+		query = query.WhereEq(c.column, c.value)
+	case "contains":
+		if c.kind == MultiSelect {
+			return query.WhereJSONContains(c.column, c.value)
+		}
+		query = query.WhereLike(c.column, "%"+c.value.(string)+"%", false)
+	case "gt":
+		query = query.WhereGt(c.column, c.value)
+	case "gte":
+		query = query.WhereGe(c.column, c.value)
+	case "lt":
+		query = query.WhereLt(c.column, c.value)
+	case "lte":
+		query = query.WhereLe(c.column, c.value)
+	case "between":
+		bounds := c.value.([2]any)
+		query = query.WhereBetween(c.column, bounds[0], bounds[1])
+	case "in":
+		query = query.WhereIn(c.column, c.value)
+	}
+	return query
+}
+
+func applyQuery(query *db.Query, c Clause) *db.Query {
+	switch c.op {
+	case "eq":
+		query = query.WhereEq(c.column, c.value)
+	case "contains":
+		if c.kind == MultiSelect {
+			return query.WhereJSONContains(c.column, c.value)
+		}
+		query = query.WhereLike(c.column, "%"+c.value.(string)+"%", false)
+	case "gt":
+		query = query.WhereGt(c.column, c.value)
+	case "gte":
+		query = query.WhereGe(c.column, c.value)
+	case "lt":
+		query = query.WhereLt(c.column, c.value)
+	case "lte":
+		query = query.WhereLe(c.column, c.value)
+	case "between":
+		bounds := c.value.([2]any)
+		query = query.WhereBetween(c.column, bounds[0], bounds[1])
+	case "in":
+		query = query.WhereIn(c.column, c.value)
 	}
 	return query
 }
@@ -243,11 +350,62 @@ func Meta(spec Spec) []FieldMeta {
 	meta := make([]FieldMeta, 0, len(spec))
 	for _, name := range slices.Sorted(maps.Keys(spec)) {
 		field := spec[name]
+		operators := field.Kind.operators()
+		if field.Kind.takesEquality() {
+			operators = append([]string{"eq"}, operators...)
+		}
 		meta = append(meta, FieldMeta{
 			Field:     name,
 			Kind:      field.Kind,
-			Operators: append([]string{"eq"}, field.Kind.operators()...),
+			Operators: operators,
 		})
 	}
 	return meta
+}
+
+// SortField reads a sort key such as "-created_at" against a spec. It reports
+// the field the key names, whether the sort is descending, and whether the key
+// is a field of the spec at all.
+func SortField(spec Spec, sort string) (field Field, desc, ok bool) {
+	if sort == "" {
+		return Field{}, false, false
+	}
+	desc = strings.HasPrefix(sort, "-")
+	field, ok = spec[strings.TrimPrefix(sort, "-")]
+	return field, desc, ok
+}
+
+// Order sorts a list query by a spec field, including a scoped custom field.
+// A custom field sorts through a correlated subquery, and records without a
+// value always sort last, so paging stays stable on every database.
+func Order[T any](query *model.Builder[T], table, sort string, spec Spec) (*model.Builder[T], bool) {
+	field, desc, ok := SortField(spec, sort)
+	if !ok {
+		return query, false
+	}
+	if field.Scope == nil {
+		if desc {
+			return query.OrderByDesc(field.Column), true
+		}
+		return query.OrderBy(field.Column), true
+	}
+
+	scope := field.Scope
+	value := db.Table(scope.Table).Select(field.Column)
+	for _, column := range slices.Sorted(maps.Keys(scope.Where)) {
+		value = value.WhereEq(column, scope.Where[column])
+	}
+	value = value.WhereColumn(scope.Foreign, "=", table+".id")
+
+	filled := db.Table(scope.Table).SelectRaw("case when count(*) > 0 then 0 else 1 end")
+	for _, column := range slices.Sorted(maps.Keys(scope.Where)) {
+		filled = filled.WhereEq(column, scope.Where[column])
+	}
+	filled = filled.WhereColumn(scope.Foreign, "=", table+".id")
+
+	query = query.OrderBySub(filled)
+	if desc {
+		return query.OrderBySubDesc(value), true
+	}
+	return query.OrderBySub(value), true
 }

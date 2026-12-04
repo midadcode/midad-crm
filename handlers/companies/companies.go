@@ -1,6 +1,7 @@
 package companies
 
 import (
+	"context"
 	"errors"
 
 	"go.laravel.com/db"
@@ -9,12 +10,14 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/custom"
 	"app/filters"
 	"app/models"
 )
 
 // FilterSpec is the company list's filterable fields, served to the filter
-// builder at /companies/filters and applied by Index.
+// builder at /companies/filters and applied by Index. Custom fields join it at
+// request time.
 var FilterSpec = filters.Spec{
 	"name":       {Column: "name", Kind: filters.String},
 	"domain":     {Column: "domain", Kind: filters.String},
@@ -28,9 +31,21 @@ var FilterSpec = filters.Spec{
 }
 
 // Filters lists the filterable fields and operators for the UI's filter
-// builder.
+// builder, custom fields included.
 func Filters(r *web.Request) *web.Response {
-	return web.JSON(map[string]any{"data": filters.Meta(FilterSpec)})
+	spec, _, err := custom.FilterSpec(r, custom.Companies, FilterSpec)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(map[string]any{"data": filters.Meta(spec)})
+}
+
+func setCustom(company *models.Company, values map[string]any) {
+	company.Custom = values
+}
+
+func attach(r *web.Request, defs []models.FieldDefinition, items []models.Company) error {
+	return custom.Attach(r, defs, items, func(c *models.Company) int64 { return c.ID }, setCustom)
 }
 
 type listQuery struct {
@@ -38,15 +53,16 @@ type listQuery struct {
 }
 
 type StoreCompany struct {
-	Name      string  `json:"name"`
-	Domain    *string `json:"domain"`
-	Industry  *string `json:"industry"`
-	Employees *int64  `json:"employees"`
-	Phone     *string `json:"phone"`
-	City      *string `json:"city"`
-	Country   *string `json:"country"`
-	Notes     *string `json:"notes"`
-	OwnerID   *int64  `json:"owner_id"`
+	Name      string         `json:"name"`
+	Domain    *string        `json:"domain"`
+	Industry  *string        `json:"industry"`
+	Employees *int64         `json:"employees"`
+	Phone     *string        `json:"phone"`
+	City      *string        `json:"city"`
+	Country   *string        `json:"country"`
+	Notes     *string        `json:"notes"`
+	OwnerID   *int64         `json:"owner_id"`
+	Custom    map[string]any `json:"custom"`
 }
 
 func (f *StoreCompany) Rules() validation.Rules {
@@ -73,6 +89,7 @@ type UpdateCompany struct {
 	Country   validation.Sometimes[*string] `json:"country"`
 	Notes     validation.Sometimes[*string] `json:"notes"`
 	OwnerID   validation.Sometimes[*int64]  `json:"owner_id"`
+	Custom    map[string]any                `json:"custom"`
 }
 
 func (f *UpdateCompany) Rules() validation.Rules {
@@ -94,7 +111,11 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	clauses, err := filters.Parse(r.URL.Query(), FilterSpec)
+	spec, defs, err := custom.FilterSpec(r, custom.Companies, FilterSpec)
+	if err != nil {
+		return web.Fail(err)
+	}
+	clauses, err := filters.Parse(r.URL.Query(), spec)
 	if err != nil {
 		var invalid *filters.Error
 		if errors.As(err, &invalid) {
@@ -108,9 +129,21 @@ func Index(r *web.Request) *web.Response {
 		query = query.WhereLike("name", "%"+input.Q+"%", false)
 	}
 	query = filters.Apply(query, clauses)
+	if sort := r.URL.Query().Get("sort"); sort != "" {
+		var ok bool
+		query = query.Reorder()
+		if query, ok = filters.Order(query, "companies", sort, spec); !ok {
+			return web.Invalid("sort", "The sort field is not filterable on this module.")
+		}
+	}
 
 	page, err := query.Paginate(r, r.Page(25))
 	if err != nil {
+		return web.Fail(err)
+	}
+
+	items := page.Items()
+	if err := attach(r, defs, items); err != nil {
 		return web.Fail(err)
 	}
 
@@ -128,6 +161,14 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	defs, err := custom.Definitions(r, custom.Companies)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := custom.AttachOne(r, defs, &loaded, loaded.ID, setCustom); err != nil {
+		return web.Fail(err)
+	}
+
 	return web.JSON(map[string]any{"data": loaded})
 }
 
@@ -137,11 +178,23 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	defs, err := custom.Definitions(r, custom.Companies)
+	if err != nil {
+		return web.Fail(err)
+	}
+	values, invalid := custom.Validate(r, defs, form.Custom, false)
+	if len(invalid) > 0 {
+		return web.InvalidErrors(invalid)
+	}
+
 	company := models.Company{
 		Name: form.Name, Domain: form.Domain, Industry: form.Industry, Employees: form.Employees,
 		Phone: form.Phone, City: form.City, Country: form.Country, Notes: form.Notes, OwnerID: form.OwnerID,
 	}
-	if err := model.Create(r, &company); err != nil {
+	if err := custom.Create(r, defs, &company, func(c *models.Company) int64 { return c.ID }, values); err != nil {
+		return web.Fail(err)
+	}
+	if err := custom.AttachOne(r, defs, &company, company.ID, setCustom); err != nil {
 		return web.Fail(err)
 	}
 
@@ -159,11 +212,25 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	err = model.Update(r, &company, db.Values{
-		"name": form.Name, "domain": form.Domain, "industry": form.Industry, "employees": form.Employees,
-		"phone": form.Phone, "city": form.City, "country": form.Country, "notes": form.Notes, "owner_id": form.OwnerID,
+	defs, err := custom.Definitions(r, custom.Companies)
+	if err != nil {
+		return web.Fail(err)
+	}
+	values, invalid := custom.Validate(r, defs, form.Custom, true)
+	if len(invalid) > 0 {
+		return web.InvalidErrors(invalid)
+	}
+
+	err = custom.Update(r, defs, company.ID, values, func(ctx context.Context) error {
+		return model.Update(ctx, &company, db.Values{
+			"name": form.Name, "domain": form.Domain, "industry": form.Industry, "employees": form.Employees,
+			"phone": form.Phone, "city": form.City, "country": form.Country, "notes": form.Notes, "owner_id": form.OwnerID,
+		})
 	})
 	if err != nil {
+		return web.Fail(err)
+	}
+	if err := custom.AttachOne(r, defs, &company, company.ID, setCustom); err != nil {
 		return web.Fail(err)
 	}
 
@@ -176,7 +243,13 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := model.Delete(r, &company); err != nil {
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := model.Delete(ctx, &company); err != nil {
+			return err
+		}
+		return custom.Delete(ctx, custom.Companies, company.ID)
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 

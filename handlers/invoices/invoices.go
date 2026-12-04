@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/custom"
 	"app/filters"
 	"app/handlers/quotes"
 	"app/models"
@@ -35,9 +36,21 @@ var FilterSpec = filters.Spec{
 }
 
 // Filters lists the filterable fields and operators for the UI's filter
-// builder.
+// builder, custom fields included.
 func Filters(r *web.Request) *web.Response {
-	return web.JSON(map[string]any{"data": filters.Meta(FilterSpec)})
+	spec, _, err := custom.FilterSpec(r, custom.Invoices, FilterSpec)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(map[string]any{"data": filters.Meta(spec)})
+}
+
+func setCustom(invoice *models.Invoice, values map[string]any) {
+	invoice.Custom = values
+}
+
+func attach(r *web.Request, defs []models.FieldDefinition, items []models.Invoice) error {
+	return custom.Attach(r, defs, items, func(i *models.Invoice) int64 { return i.ID }, setCustom)
 }
 
 type StoreInvoice struct {
@@ -48,6 +61,7 @@ type StoreInvoice struct {
 	DueOn     *date.Date         `json:"due_on"`
 	Notes     *string            `json:"notes"`
 	Items     []quotes.ItemInput `json:"items"`
+	Custom    map[string]any     `json:"custom"`
 }
 
 func (f *StoreInvoice) Rules() validation.Rules {
@@ -67,6 +81,7 @@ type UpdateInvoice struct {
 	DueOn     validation.Sometimes[*date.Date] `json:"due_on"`
 	Notes     validation.Sometimes[*string]    `json:"notes"`
 	Items     []quotes.ItemInput               `json:"items"`
+	Custom    map[string]any                   `json:"custom"`
 }
 
 func (f *UpdateInvoice) Rules() validation.Rules {
@@ -79,7 +94,11 @@ func (f *UpdateInvoice) Rules() validation.Rules {
 }
 
 func Index(r *web.Request) *web.Response {
-	clauses, err := filters.Parse(r.URL.Query(), FilterSpec)
+	spec, defs, err := custom.FilterSpec(r, custom.Invoices, FilterSpec)
+	if err != nil {
+		return web.Fail(err)
+	}
+	clauses, err := filters.Parse(r.URL.Query(), spec)
 	if err != nil {
 		var invalid *filters.Error
 		if errors.As(err, &invalid) {
@@ -90,9 +109,21 @@ func Index(r *web.Request) *web.Response {
 
 	query := model.Query[models.Invoice]().With("company", "contact").Latest("created_at").OrderByDesc("id")
 	query = filters.Apply(query, clauses)
+	if sort := r.URL.Query().Get("sort"); sort != "" {
+		var ok bool
+		query = query.Reorder()
+		if query, ok = filters.Order(query, "invoices", sort, spec); !ok {
+			return web.Invalid("sort", "The sort field is not filterable on this module.")
+		}
+	}
 
 	page, err := query.Paginate(r, r.Page(25))
 	if err != nil {
+		return web.Fail(err)
+	}
+
+	items := page.Items()
+	if err := attach(r, defs, items); err != nil {
 		return web.Fail(err)
 	}
 
@@ -123,6 +154,15 @@ func Store(r *web.Request) *web.Response {
 		return web.Invalid("items", problem)
 	}
 
+	defs, err := custom.Definitions(r, custom.Invoices)
+	if err != nil {
+		return web.Fail(err)
+	}
+	customValues, invalid := custom.Validate(r, defs, form.Custom, false)
+	if len(invalid) > 0 {
+		return web.InvalidErrors(invalid)
+	}
+
 	currency := form.Currency
 	if currency == "" {
 		currency = "EGP"
@@ -137,7 +177,10 @@ func Store(r *web.Request) *web.Response {
 		if err := model.Create(ctx, &invoice); err != nil {
 			return err
 		}
-		return numberItems(ctx, &invoice, form.Items)
+		if err := numberItems(ctx, &invoice, form.Items); err != nil {
+			return err
+		}
+		return custom.Save(ctx, defs, invoice.ID, customValues)
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -202,6 +245,15 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	defs, err := custom.Definitions(r, custom.Invoices)
+	if err != nil {
+		return web.Fail(err)
+	}
+	customValues, invalid := custom.Validate(r, defs, form.Custom, true)
+	if len(invalid) > 0 {
+		return web.InvalidErrors(invalid)
+	}
+
 	values := db.Values{
 		"company_id": form.CompanyID, "contact_id": form.ContactID, "deal_id": form.DealID,
 		"due_on": form.DueOn, "notes": form.Notes,
@@ -219,13 +271,15 @@ func Update(r *web.Request) *web.Response {
 		if err := model.Update(ctx, &invoice, values); err != nil {
 			return err
 		}
-		if form.Items == nil {
-			return nil
+		if form.Items != nil {
+			if _, err := model.Query[models.InvoiceItem]().WhereEq("invoice_id", invoice.ID).Delete(ctx); err != nil {
+				return err
+			}
+			if err := createItems(ctx, invoice.ID, form.Items); err != nil {
+				return err
+			}
 		}
-		if _, err := model.Query[models.InvoiceItem]().WhereEq("invoice_id", invoice.ID).Delete(ctx); err != nil {
-			return err
-		}
-		return createItems(ctx, invoice.ID, form.Items)
+		return custom.Save(ctx, defs, invoice.ID, customValues)
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -240,7 +294,13 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := model.Delete(r, &invoice); err != nil {
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := model.Delete(ctx, &invoice); err != nil {
+			return err
+		}
+		return custom.Delete(ctx, custom.Invoices, invoice.ID)
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 
@@ -327,6 +387,13 @@ func createItems(ctx context.Context, invoiceID int64, inputs []quotes.ItemInput
 func show(r *web.Request, id int64, created bool) *web.Response {
 	loaded, err := model.Query[models.Invoice]().With("company", "contact", "quote", "items", "items.product").Find(r, id)
 	if err != nil {
+		return web.Fail(err)
+	}
+	defs, err := custom.Definitions(r, custom.Invoices)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := custom.AttachOne(r, defs, &loaded, loaded.ID, setCustom); err != nil {
 		return web.Fail(err)
 	}
 	if created {

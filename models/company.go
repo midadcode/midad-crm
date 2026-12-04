@@ -16,6 +16,9 @@ type Company struct {
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 
+	// Custom holds this record's custom field values, keyed by field key.
+	Custom map[string]any `json:"custom" db:"-"`
+
 	Owner    *User     `json:"owner,omitzero" model:"belongs_to"`
 	Contacts []Contact `json:"contacts,omitzero" model:"has_many"`
 	Deals    []Deal    `json:"deals,omitzero" model:"has_many"`
