@@ -10,13 +10,14 @@ import (
 	"app/models"
 )
 
-func Dashboard(r *web.Request) *web.Response { return inertia.Render("Dashboard") }
-func Pipeline(r *web.Request) *web.Response  { return inertia.Render("Pipeline") }
-func Deals(r *web.Request) *web.Response     { return inertia.Render("Deals/Index") }
-func Contacts(r *web.Request) *web.Response  { return inertia.Render("Contacts/Index") }
-func Companies(r *web.Request) *web.Response { return inertia.Render("Companies/Index") }
-func Tasks(r *web.Request) *web.Response     { return inertia.Render("Tasks") }
-func Reports(r *web.Request) *web.Response   { return inertia.Render("Reports") }
+func Dashboard(r *web.Request) *web.Response     { return inertia.Render("Dashboard") }
+func Pipeline(r *web.Request) *web.Response      { return inertia.Render("Pipeline") }
+func Deals(r *web.Request) *web.Response         { return inertia.Render("Deals/Index") }
+func Contacts(r *web.Request) *web.Response      { return inertia.Render("Contacts/Index") }
+func Companies(r *web.Request) *web.Response     { return inertia.Render("Companies/Index") }
+func Tasks(r *web.Request) *web.Response         { return inertia.Render("Tasks") }
+func Reports(r *web.Request) *web.Response       { return inertia.Render("Reports") }
+func FieldSettings(r *web.Request) *web.Response { return inertia.Render("Settings/Fields") }
 func Activities(r *web.Request) *web.Response {
 	return inertia.Render("Activities/Index")
 }

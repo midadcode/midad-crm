@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { DataTable, Segmented, type Column } from '@/components/DataTable';
 import { ConfirmDialog, Drawer } from '@/components/Drawer';
 import { DocumentBuilder } from '@/components/DocumentBuilder';
+import { CustomDetails } from '@/components/kit/customfields';
 import { BackLink, Field } from '@/components/RecordBits';
 import { useToast } from '@/components/Toast';
 import { Badge, Button, Card, PageHeader, Skeleton } from '@/components/ui';
@@ -242,7 +243,7 @@ export function DocShow({ kind, id }: { kind: Kind; id: number }) {
                                 </div>
                             )}
                             <div className="flex items-center justify-between bg-graphite px-5 py-4 text-cream md:px-6">
-                                <span className="text-sm text-faint">{t('doc.total')}</span>
+                                <span className="text-sm text-night-faint">{t('doc.total')}</span>
                                 <span className="text-2xl font-semibold tabular-nums">{money(d.total_cents, d.currency)}</span>
                             </div>
                         </Card>
@@ -267,6 +268,7 @@ export function DocShow({ kind, id }: { kind: Kind; id: number }) {
                             )}
                             <Field label={t('doc.created')}>{date(d.created_at)}</Field>
                             {d.notes && <Field label={t('doc.notes')}><span className="whitespace-pre-line">{d.notes}</span></Field>}
+                            <CustomDetails endpoint={`/${kind}`} record={d} />
                             {d.status !== 'draft' && <p className="text-xs text-muted">{t('doc.editLocked')}</p>}
                         </Card>
                     </div>

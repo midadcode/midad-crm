@@ -1,6 +1,9 @@
+import type { CustomValues } from '@/lib/customFields';
+
 export type Owner = { id: number; name: string } | null;
 
 export type Company = {
+    custom?: CustomValues;
     owner_id?: number | null;
     owner?: Owner;
     id: number;
@@ -18,6 +21,7 @@ export type Company = {
 };
 
 export type Contact = {
+    custom?: CustomValues;
     owner_id?: number | null;
     owner?: Owner;
     id: number;
@@ -43,6 +47,7 @@ export type Stage = {
 };
 
 export type Deal = {
+    custom?: CustomValues;
     owner_id?: number | null;
     owner?: Owner;
     id: number;
@@ -63,6 +68,7 @@ export type Deal = {
 };
 
 export type Activity = {
+    custom?: CustomValues;
     assigned_to_id?: number | null;
     assigned_to?: Owner;
     id: number;
@@ -97,6 +103,7 @@ export const fullName = (c: Pick<Contact, 'first_name' | 'last_name'>) => `${c.f
 export type Task = Activity & { overdue: boolean };
 
 export type Product = {
+    custom?: CustomValues;
     id: number;
     sku: string;
     name: string;
@@ -116,6 +123,7 @@ export type DocItem = {
 };
 
 export type Quote = {
+    custom?: CustomValues;
     id: number;
     number: string;
     company_id: number | null;

@@ -3,7 +3,7 @@ import { Globe, Phone } from 'lucide-react';
 import { useState } from 'react';
 import { Drawer } from '@/components/Drawer';
 import { ActivityForm, CompanyForm } from '@/components/forms';
-import { EmptyState, KeyFields, RelatedTabs } from '@/components/kit';
+import { CustomDetails, EmptyState, KeyFields, RelatedTabs } from '@/components/kit';
 import { ActivityList, BackLink, DealRows, RecordActions, RecordSkeleton, useToggleActivity } from '@/components/RecordBits';
 import { Avatar, Badge, Card } from '@/components/ui';
 import { useApi, type Paginator } from '@/lib/api';
@@ -54,6 +54,7 @@ export default function Show({ id }: { id: number }) {
                         { label: t('companies.employees'), value: c.employees ? number(c.employees) : '-' },
                     ]}
                 />
+                <CustomDetails endpoint="/companies" record={c} />
                 {c.notes && <p className="mt-6 whitespace-pre-wrap border-t border-line pt-4 text-sm leading-relaxed">{c.notes}</p>}
             </Card>
 

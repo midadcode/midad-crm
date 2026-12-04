@@ -2,7 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import { Drawer } from '@/components/Drawer';
 import { ActivityForm, DealForm } from '@/components/forms';
-import { KeyFields, StageBar } from '@/components/kit';
+import { CustomDetails, KeyFields, StageBar } from '@/components/kit';
 import { ActivityList, BackLink, RecordActions, RecordSkeleton, useToggleActivity } from '@/components/RecordBits';
 import { useToast } from '@/components/Toast';
 import { Badge, Card, stageTone } from '@/components/ui';
@@ -88,6 +88,7 @@ export default function Show({ id }: { id: number }) {
                             ]}
                         />
                     </div>
+                    <CustomDetails endpoint="/deals" record={d} />
                     {d.notes && (
                         <div className="mt-6 border-t border-line pt-4">
                             <p className="text-xs text-muted">{t('deals.notes')}</p>

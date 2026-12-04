@@ -10,11 +10,13 @@ import { useToast } from '@/components/Toast';
 import { OwnerFilter, UserSelect } from '@/components/UserSelect';
 import { Button, PageHeader, Skeleton } from '@/components/ui';
 import { api, qs, useApi, useDebounced, type Paginator } from '@/lib/api';
+import type { CustomValues } from '@/lib/customFields';
 import { useI18n, type TKey } from '@/lib/i18n';
 import { withLayout } from '@/layouts/AppLayout';
 import { Confirm } from './overlays';
 import { FilterBar, Menu, Pagination, type ActiveFilter } from './navigation';
 import { KanbanBoard } from './advanced';
+import { customColumns, useCustomFacts, useFieldDefs } from './customfields';
 import { SelectInput } from './fields';
 import { FilterTools, useListFilters } from './filterbuilder';
 
@@ -81,9 +83,10 @@ const useRole = () => (usePage().props as { user?: { role?: string } }).user?.ro
 /** A complete list: header, filters, table, edit drawer, row menu, delete and bulk delete. */
 export function ResourceList<T extends { id: number }>({ config, embedded }: { config: ResourceConfig<T>; embedded?: boolean }) {
     const ui = useI18n();
-    const { t, number } = ui;
+    const { t, number, lang } = ui;
     const toast = useToast();
     const role = useRole();
+    const defs = useFieldDefs(config.endpoint);
     const canWrite = role !== 'viewer';
     const canDelete = role === 'admin';
 
@@ -147,6 +150,7 @@ export function ResourceList<T extends { id: number }>({ config, embedded }: { c
 
     const columns: Column<T>[] = [
         ...config.columns(ui),
+        ...customColumns<T>(defs, lang),
         {
             header: '',
             align: 'end',
@@ -344,6 +348,7 @@ export function ResourceShow<T extends { id: number }>({ config, id, embedded }:
     const [confirm, setConfirm] = useState(false);
     const d = config.detail;
     const row = record.data?.data;
+    const customFacts = useCustomFacts(config.endpoint, row as { custom?: CustomValues } | undefined);
 
     if (!d) return null;
     if (!row) return <Skeleton className="h-64 rounded-2xl" />;
@@ -389,7 +394,7 @@ export function ResourceShow<T extends { id: number }>({ config, id, embedded }:
             </div>
             <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-5 rounded-2xl border border-line bg-card p-6">
-                    {d.facts(row, ui).map((f) => (
+                    {[...d.facts(row, ui), ...customFacts].map((f) => (
                         <div key={f.label} className="min-w-0">
                             <dt className="text-xs text-muted">{f.label}</dt>
                             <dd className="mt-1 text-[14.5px]">{f.value ?? <span className="text-faint">—</span>}</dd>
