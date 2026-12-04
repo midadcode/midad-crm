@@ -6,8 +6,6 @@ import (
 	"go.laravel.com/date"
 )
 
-var InvoiceStatuses = []string{"draft", "sent", "paid", "void"}
-
 type Invoice struct {
 	ID         int64      `json:"id"`
 	Number     string     `json:"number"`

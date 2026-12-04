@@ -6,8 +6,6 @@ import (
 	"go.laravel.com/date"
 )
 
-var QuoteStatuses = []string{"draft", "sent", "accepted", "declined"}
-
 type Quote struct {
 	ID         int64      `json:"id"`
 	Number     string     `json:"number"`
