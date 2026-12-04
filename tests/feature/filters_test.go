@@ -147,3 +147,95 @@ func TestModulesListTheirFilterableFields(t *testing.T) {
 		t.Fatalf("email metadata wrong: %+v", email)
 	}
 }
+
+func TestCommerceModulesSupportOperatorFilters(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+
+	client.Create(factories.Product.State(func(_ *factory.Faker, p *models.Product) {
+		p.Sku, p.Name, p.PriceCents = "basic", "Basic plan", 50000
+	}))
+	client.Create(factories.Product.State(func(_ *factory.Faker, p *models.Product) {
+		p.Sku, p.Name, p.PriceCents = "pro", "Pro plan", 250000
+	}))
+	client.ActingAs(&user).GetJSON("/api/v1/products?price_cents[gte]=100000").AssertOK().
+		AssertJSONCount("data", 1).AssertJSONPath("data.0.sku", "pro")
+	client.ActingAs(&user).GetJSON("/api/v1/products?name[contains]=plan&price_cents[lt]=100000").AssertOK().
+		AssertJSONCount("data", 1).AssertJSONPath("data.0.sku", "basic")
+
+	soon, err := date.Parse("2026-01-10")
+	if err != nil {
+		t.Fatal(err)
+	}
+	later, err := date.Parse("2026-06-10")
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.Create(factories.Quote.State(func(_ *factory.Faker, q *models.Quote) {
+		q.Number, q.Status, q.TotalCents, q.ValidUntil = "Q-100", "sent", 100000, &soon
+	}))
+	client.Create(factories.Quote.State(func(_ *factory.Faker, q *models.Quote) {
+		q.Number, q.Status, q.TotalCents, q.ValidUntil = "Q-200", "draft", 900000, &later
+	}))
+	client.ActingAs(&user).GetJSON("/api/v1/quotes?total_cents[between]=50000,500000").AssertOK().
+		AssertJSONCount("data", 1).AssertJSONPath("data.0.number", "Q-100")
+	client.ActingAs(&user).GetJSON("/api/v1/quotes?valid_until[lt]=2026-02-01").AssertOK().
+		AssertJSONCount("data", 1).AssertJSONPath("data.0.number", "Q-100")
+	client.ActingAs(&user).GetJSON("/api/v1/quotes?status[in]=draft,accepted").AssertOK().
+		AssertJSONCount("data", 1).AssertJSONPath("data.0.number", "Q-200")
+
+	dueSoon, err := date.Parse("2026-01-20")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dueLate, err := date.Parse("2026-07-20")
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.Create(factories.Invoice.State(func(_ *factory.Faker, i *models.Invoice) {
+		i.Number, i.Status, i.TotalCents, i.DueOn = "INV-1", "sent", 300000, &dueSoon
+	}))
+	client.Create(factories.Invoice.State(func(_ *factory.Faker, i *models.Invoice) {
+		i.Number, i.Status, i.TotalCents, i.DueOn = "INV-2", "paid", 700000, &dueLate
+	}))
+	client.ActingAs(&user).GetJSON("/api/v1/invoices?due_on[lte]=2026-01-31").AssertOK().
+		AssertJSONCount("data", 1).AssertJSONPath("data.0.number", "INV-1")
+	client.ActingAs(&user).GetJSON("/api/v1/invoices?status=paid").AssertOK().
+		AssertJSONCount("data", 1).AssertJSONPath("data.0.number", "INV-2")
+
+	yesterday := time.Now().UTC().AddDate(0, 0, -1)
+	nextWeek := time.Now().UTC().AddDate(0, 0, 7)
+	client.Create(factories.Activity.State(func(_ *factory.Faker, a *models.Activity) {
+		a.Kind, a.Subject, a.DueAt = "call", "Call Sara", &nextWeek
+	}))
+	client.Create(factories.Activity.State(func(_ *factory.Faker, a *models.Activity) {
+		a.Kind, a.Subject, a.DueAt = "note", "Old note", &yesterday
+	}))
+	client.ActingAs(&user).GetJSON("/api/v1/activities?kind[in]=call,meeting").AssertOK().
+		AssertJSONCount("data", 1).AssertJSONPath("data.0.subject", "Call Sara")
+	client.ActingAs(&user).GetJSON("/api/v1/activities?due_at[gte]="+time.Now().UTC().Format("2006-01-02")).AssertOK().
+		AssertJSONCount("data", 1).AssertJSONPath("data.0.subject", "Call Sara")
+
+	client.ActingAs(&user).GetJSON("/api/v1/products?price_cents[contains]=x").AssertUnprocessable().AssertInvalid("price_cents[contains]")
+	client.ActingAs(&user).GetJSON("/api/v1/quotes/filters").AssertOK()
+	client.ActingAs(&user).GetJSON("/api/v1/invoices/filters").AssertOK()
+	client.ActingAs(&user).GetJSON("/api/v1/activities/filters").AssertOK()
+}
+
+func TestSavedViewsCoverEveryModule(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+
+	for _, module := range []string{"products", "quotes", "invoices", "activities"} {
+		client.ActingAs(&user).PostJSON("/api/v1/views", map[string]any{
+			"module": module, "name": "All " + module,
+		}).AssertCreated()
+	}
+	// Filters on the new modules validate against their specs.
+	client.ActingAs(&user).PostJSON("/api/v1/views", map[string]any{
+		"module": "invoices", "name": "Overdue", "filters": map[string]any{"due_on[lt]": "2026-01-01", "status[in]": "sent"},
+	}).AssertCreated()
+	client.ActingAs(&user).PostJSON("/api/v1/views", map[string]any{
+		"module": "quotes", "name": "Bad", "filters": map[string]any{"bogus[contains]": "x"},
+	}).AssertUnprocessable().AssertInvalid("filters")
+}

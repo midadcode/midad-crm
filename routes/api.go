@@ -50,6 +50,10 @@ func API(route *routing.Router, cfg *config.Config) {
 	read.Get("/contacts/filters", contacts.Filters)
 	read.Get("/companies/filters", companies.Filters)
 	read.Get("/deals/filters", deals.Filters)
+	read.Get("/products/filters", products.Filters)
+	read.Get("/quotes/filters", quotes.Filters)
+	read.Get("/invoices/filters", invoices.Filters)
+	read.Get("/activities/filters", activities.Filters)
 	write.Post("/contacts/import", csvex.ImportContacts)
 	write.Post("/companies/import", csvex.ImportCompanies)
 

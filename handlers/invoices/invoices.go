@@ -2,6 +2,7 @@ package invoices
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"go.laravel.com/date"
@@ -11,13 +12,32 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/filters"
 	"app/handlers/quotes"
 	"app/models"
 )
 
-type Filters struct {
-	Status    string `json:"status"`
-	CompanyID int64  `json:"company_id"`
+// FilterSpec is the invoice list's filterable fields, served to the filter
+// builder at /invoices/filters and applied by Index.
+var FilterSpec = filters.Spec{
+	"number":      {Column: "number", Kind: filters.String},
+	"status":      {Column: "status", Kind: filters.String},
+	"currency":    {Column: "currency", Kind: filters.String},
+	"quote_id":    {Column: "quote_id", Kind: filters.Integer},
+	"company_id":  {Column: "company_id", Kind: filters.Integer},
+	"contact_id":  {Column: "contact_id", Kind: filters.Integer},
+	"deal_id":     {Column: "deal_id", Kind: filters.Integer},
+	"total_cents": {Column: "total_cents", Kind: filters.Integer},
+	"due_on":      {Column: "due_on", Kind: filters.Date},
+	"paid_at":     {Column: "paid_at", Kind: filters.DateTime},
+	"created_at":  {Column: "created_at", Kind: filters.DateTime},
+	"updated_at":  {Column: "updated_at", Kind: filters.DateTime},
+}
+
+// Filters lists the filterable fields and operators for the UI's filter
+// builder.
+func Filters(r *web.Request) *web.Response {
+	return web.JSON(map[string]any{"data": filters.Meta(FilterSpec)})
 }
 
 type StoreInvoice struct {
@@ -59,18 +79,17 @@ func (f *UpdateInvoice) Rules() validation.Rules {
 }
 
 func Index(r *web.Request) *web.Response {
-	filters, err := r.Query[Filters]()
+	clauses, err := filters.Parse(r.URL.Query(), FilterSpec)
 	if err != nil {
+		var invalid *filters.Error
+		if errors.As(err, &invalid) {
+			return web.Invalid(invalid.Field, invalid.Message)
+		}
 		return web.Fail(err)
 	}
 
 	query := model.Query[models.Invoice]().With("company", "contact").Latest("created_at").OrderByDesc("id")
-	if filters.Status != "" {
-		query = query.WhereEq("status", filters.Status)
-	}
-	if filters.CompanyID != 0 {
-		query = query.WhereEq("company_id", filters.CompanyID)
-	}
+	query = filters.Apply(query, clauses)
 
 	page, err := query.Paginate(r, r.Page(25))
 	if err != nil {
