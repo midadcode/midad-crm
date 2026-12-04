@@ -129,6 +129,10 @@ export function AvatarGroup({ names, max = 4, size = 32 }: { names: string[]; ma
 /* ---------- Calendar / DatePicker / TimePicker ---------- */
 
 const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+export const fromISODate = (v: string) => {
+    const [y, m, d] = v.split('-').map(Number);
+    return new Date(y, m - 1, d);
+};
 export const toISODate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 export function Calendar({ value, onChange, min, max }: { value: Date | null; onChange: (d: Date) => void; min?: Date; max?: Date }) {
@@ -224,7 +228,7 @@ export function Popover({ open, onClose, trigger, children }: { open: boolean; o
     );
 }
 
-export function DatePicker({ id, value, onChange, placeholder, label, min, max }: { id?: string; value: Date | null; onChange: (d: Date | null) => void; placeholder: string; label: string; min?: Date; max?: Date }) {
+export function DatePicker({ id, value, onChange, placeholder, label, min, max, compact }: { id?: string; compact?: boolean; value: Date | null; onChange: (d: Date | null) => void; placeholder: string; label: string; min?: Date; max?: Date }) {
     const { date } = useI18n();
     const [open, setOpen] = useState(false);
     const text = value ? date(value.toISOString()) : placeholder;
@@ -240,10 +244,10 @@ export function DatePicker({ id, value, onChange, placeholder, label, min, max }
                     aria-haspopup="dialog"
                     aria-expanded={open}
                     onClick={() => setOpen(!open)}
-                    className={cx('focus-ring flex h-10 w-full items-center gap-2 rounded-lg border border-line bg-card px-3 text-sm transition-colors hover:border-line-strong', !value && 'text-faint')}
+                    className={cx('focus-ring flex w-full items-center gap-2 rounded-lg border border-line bg-card px-3 text-sm transition-colors hover:border-line-strong', compact ? 'h-9' : 'h-10', !value && 'text-faint')}
                 >
                     <CalendarDays size={16} className="text-muted" />
-                    <span className="flex-1 text-start">{text}</span>
+                    <span className="flex-1 whitespace-nowrap text-start">{text}</span>
                 </button>
             }
         >
