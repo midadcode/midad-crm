@@ -1,15 +1,14 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Ban, Check, FileCheck2, Pencil, Plus, Receipt, Send, ThumbsDown, Trash2 } from 'lucide-react';
+import { Ban, Check, FileCheck2, Pencil, Receipt, Send, ThumbsDown, Trash2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useState } from 'react';
-import { DataTable, Segmented, type Column } from '@/components/DataTable';
 import { ConfirmDialog, Drawer } from '@/components/Drawer';
 import { DocumentBuilder } from '@/components/DocumentBuilder';
 import { CustomDetails } from '@/components/kit/customfields';
 import { BackLink, Field } from '@/components/RecordBits';
 import { useToast } from '@/components/Toast';
-import { Badge, Button, Card, PageHeader, Skeleton } from '@/components/ui';
-import { ApiError, api, qs, useApi, type Paginator } from '@/lib/api';
+import { Badge, Button, Card, Skeleton } from '@/components/ui';
+import { ApiError, api, useApi } from '@/lib/api';
 import { useI18n, type TKey } from '@/lib/i18n';
 import type { Invoice, Quote } from '@/lib/types';
 
@@ -17,93 +16,13 @@ type Kind = 'quotes' | 'invoices';
 type Doc = Quote | Invoice;
 
 const tone = { draft: 'neutral', sent: 'slate', accepted: 'moss', paid: 'moss', declined: 'clay', void: 'clay' } as const;
-const statuses: Record<Kind, string[]> = {
-    quotes: ['draft', 'sent', 'accepted', 'declined'],
-    invoices: ['draft', 'sent', 'paid', 'void'],
-};
 
 const useRole = () => (usePage().props as { user?: { role?: string } }).user?.role;
-const clientName = (d: Doc) => d.company?.name ?? (d.contact ? `${d.contact.first_name} ${d.contact.last_name}` : null);
 
 export function StatusBadge({ status }: { status: string }) {
     const { t } = useI18n();
 
     return <Badge tone={tone[status as keyof typeof tone] ?? 'neutral'}>{t(`status.${status}` as TKey)}</Badge>;
-}
-
-export function DocList({ kind }: { kind: Kind }) {
-    const { t, money, date } = useI18n();
-    const quote = kind === 'quotes';
-    const role = useRole();
-    const [status, setStatus] = useState('');
-    const [page, setPage] = useState(1);
-    const [creating, setCreating] = useState(false);
-    const { data, loading, reload } = useApi<Paginator<Doc>>(`/${kind}${qs({ status, page: page > 1 ? page : null })}`);
-
-    const columns: Column<Doc>[] = [
-        { header: t('doc.number'), cell: (d) => <span className="whitespace-nowrap font-medium tabular-nums" dir="ltr">{d.number}</span> },
-        { header: t('doc.client'), cell: (d) => clientName(d) ?? <span className="text-faint">—</span> },
-        {
-            header: quote ? t('quotes.validUntil') : t('invoices.dueOn'),
-            desktopOnly: true,
-            cell: (d) => {
-                const v = quote ? (d as Quote).valid_until : (d as Invoice).due_on;
-                return v ? date(v) : <span className="text-faint">—</span>;
-            },
-        },
-        { header: t('doc.total'), align: 'end', cell: (d) => <span className="font-medium tabular-nums">{money(d.total_cents, d.currency)}</span> },
-        { header: t('products.status'), align: 'end', cell: (d) => <StatusBadge status={d.status} /> },
-    ];
-
-    return (
-        <>
-            <Head title={t(`nav.${kind}`)} />
-            <PageHeader
-                title={t(`${kind}.title`)}
-                subtitle={t(`${kind}.subtitle`)}
-                actions={
-                    role !== 'viewer' && (
-                        <Button onClick={() => setCreating(true)}>
-                            <Plus size={16} />
-                            {t(`${kind}.new`)}
-                        </Button>
-                    )
-                }
-            />
-            <div className="mb-4">
-                <Segmented
-                    id={`${kind}-status`}
-                    value={status}
-                    onChange={(v) => {
-                        setStatus(v);
-                        setPage(1);
-                    }}
-                    options={[{ value: '', label: t('deals.all') }, ...statuses[kind].map((s) => ({ value: s, label: t(`status.${s}` as TKey) }))]}
-                />
-            </div>
-            <DataTable
-                columns={columns}
-                page={data}
-                loading={loading}
-                href={(d) => `/${kind}/${d.id}`}
-                onPage={setPage}
-                emptyText={t('doc.empty')}
-            />
-            <Drawer open={creating} title={t(`${kind}.new`)} onClose={() => setCreating(false)} wide>
-                {creating && (
-                    <DocumentBuilder
-                        kind={kind}
-                        onCancel={() => setCreating(false)}
-                        onDone={(saved) => {
-                            setCreating(false);
-                            void reload();
-                            router.visit(`/${kind}/${saved.id}`);
-                        }}
-                    />
-                )}
-            </Drawer>
-        </>
-    );
 }
 
 export function DocShow({ kind, id }: { kind: Kind; id: number }) {

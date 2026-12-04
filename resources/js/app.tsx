@@ -7,7 +7,7 @@ import { ToastProvider } from '@/components/Toast';
 
 void createInertiaApp({
     serverHead: true,
-    progress: { color: '#f2b705', delay: 150 },
+    progress: { color: 'var(--color-pencil)', delay: 150 },
     withApp(app: ReactElement) {
         return (
             <MotionConfig reducedMotion="user">

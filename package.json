@@ -11,6 +11,7 @@
         "ssr": "node bootstrap/ssr/app.js",
         "types:check": "tsc --noEmit",
         "contrast": "node scripts/contrast-check.mjs",
+        "hygiene": "node scripts/hygiene-check.mjs",
         "check": "vp check",
         "check:fix": "vp check --fix"
     },

@@ -1,7 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
 import {
-    createContext,
-    useContext,
     useId,
     useState,
     type ButtonHTMLAttributes,
@@ -399,41 +397,37 @@ export function RadioGroup<T extends string>({
 
 /* ---------- Disclosure (collapsible section) ---------- */
 
-const OpenContext = createContext(false);
 export function Disclosure({ title, children, defaultOpen = false }: { title: string; children: ReactNode; defaultOpen?: boolean }) {
     const [open, setOpen] = useState(defaultOpen);
     const id = useId();
     return (
-        <OpenContext.Provider value={open}>
-            <div className="rounded-xl border border-line bg-card">
-                <button
-                    type="button"
-                    aria-expanded={open}
-                    aria-controls={id}
-                    onClick={() => setOpen(!open)}
-                    className="focus-ring flex w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-start text-sm font-medium"
-                >
-                    {title}
-                    <motion.span animate={{ rotate: open ? 180 : 0 }} className="text-muted">
-                        ▾
-                    </motion.span>
-                </button>
-                <AnimatePresence initial={false}>
-                    {open && (
-                        <motion.div
-                            id={id}
-                            initial={{ height: 0, opacity: 0 }}
-                            animate={{ height: 'auto', opacity: 1 }}
-                            exit={{ height: 0, opacity: 0 }}
-                            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-                            className="overflow-hidden"
-                        >
-                            <div className="border-t border-line px-4 py-3 text-sm text-muted">{children}</div>
-                        </motion.div>
-                    )}
-                </AnimatePresence>
-            </div>
-        </OpenContext.Provider>
+        <div className="rounded-xl border border-line bg-card">
+            <button
+                type="button"
+                aria-expanded={open}
+                aria-controls={id}
+                onClick={() => setOpen(!open)}
+                className="focus-ring flex w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-start text-sm font-medium"
+            >
+                {title}
+                <motion.span animate={{ rotate: open ? 180 : 0 }} className="text-muted">
+                    ▾
+                </motion.span>
+            </button>
+            <AnimatePresence initial={false}>
+                {open && (
+                    <motion.div
+                        id={id}
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                        className="overflow-hidden"
+                    >
+                        <div className="border-t border-line px-4 py-3 text-sm text-muted">{children}</div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+        </div>
     );
 }
-export const useDisclosureOpen = () => useContext(OpenContext);

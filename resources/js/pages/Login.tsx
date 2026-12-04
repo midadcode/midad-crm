@@ -7,11 +7,11 @@ import { useI18n } from '@/lib/i18n';
 function Sketch() {
     return (
         <svg viewBox="0 0 520 420" className="absolute inset-0 size-full" fill="none" aria-hidden preserveAspectRatio="xMidYMid slice">
-            <g stroke="#f2b705" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" pathLength={1}>
+            <g stroke="var(--color-pencil)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" pathLength={1}>
                 <path className="draw" pathLength={1} d="M40 330 C 120 330, 120 250, 200 250 S 300 300, 360 200 S 450 120, 490 90" />
                 <path className="draw" pathLength={1} style={{ animationDelay: '0.6s' }} d="M40 370 C 140 370, 170 320, 250 320 S 380 340, 490 250" opacity=".45" />
             </g>
-            <g fill="#f2b705">
+            <g fill="var(--color-pencil)">
                 {[
                     [200, 250],
                     [360, 200],

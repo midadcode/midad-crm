@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowDown, ArrowUp, ChevronsUpDown, Search, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronsUpDown, X } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Checkbox, EmptyState } from '@/components/kit/primitives';
 import { Pagination } from '@/components/kit/navigation';
@@ -26,21 +26,6 @@ export type Column<T> = {
 };
 
 export type Sort = { key: string; dir: 'asc' | 'desc' };
-
-export function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
-    return (
-        <label className="relative block w-full md:w-72">
-            <Search size={16} className="pointer-events-none absolute inset-y-0 start-3 my-auto text-faint" />
-            <input
-                type="search"
-                value={value}
-                onChange={(e) => onChange(e.target.value)}
-                placeholder={placeholder}
-                className="focus-ring h-10 w-full rounded-lg border border-control bg-card ps-9 pe-3 text-sm transition placeholder:text-faint hover:border-ink/40 focus:border-ink"
-            />
-        </label>
-    );
-}
 
 export function Segmented<V extends string>({
     value,
