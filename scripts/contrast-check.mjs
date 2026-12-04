@@ -22,19 +22,29 @@ const BODY = 4.5;
 const LARGE = 3;
 
 /** Where a text colour sits when its class string has no background of its own. */
-const FG_BASE = { paper: ['ink'], cream: ['graphite'], night: ['pencil'], white: ['ink'] };
+const FG_BASE = { paper: ['ink'], cream: ['graphite'], night: ['pencil'], 'night-faint': ['graphite'] };
 
-/** Files whose plain text sits on a fixed dark surface. */
-const FILE_BASE = {
-    'layouts/AppLayout.tsx': ['graphite'],
-    'components/Notifications.tsx': ['paper', 'graphite'],
+
+const hsl = (h, sat, l) => {
+    const k = (n) => (n + h / 30) % 12;
+    const a = sat * Math.min(l, 1 - l);
+    const f = (n) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))));
+    return `#${[f(0), f(8), f(4)].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 };
+
+/** Colours painted inline by components, checked against the white text drawn on them. */
+const INLINE_FILLS = [
+    { file: 'components/ui.tsx', fg: 'white', fills: Array.from({ length: 360 }, (_, h) => hsl(h, 0.28, 0.38)), why: 'avatar hsl(hue 28% 38%), every hue' },
+    { file: 'components/kit/extras.tsx', fg: 'white', fills: ['#1f2937', '#b45309', '#0f766e', '#4f46e5', '#be123c', '#4d7c0f', '#0369a1', '#9333ea'], why: 'colour picker swatches' },
+];
 
 /** Pairs that no class string shows because the background lives on another element. */
 const EXTRA = [{ file: 'layouts/AppLayout.tsx', fg: 'night', bg: 'pencil', why: 'active nav pill' }];
 
 /** Colours that are decoration or a state also shown another way. Each needs a reason. */
 const EXEMPT = [
+    { fg: 'white', file: 'components/ui.tsx', why: 'avatar, checked against every hue in INLINE_FILLS' },
+    { fg: 'white', file: 'components/kit/extras.tsx', why: 'colour picker check mark, checked against every swatch in INLINE_FILLS' },
     { fg: 'line-strong', file: 'components/kit/extras.tsx', why: 'rating star off state, the value is also announced' },
     { fg: 'pencil', file: 'components/kit/extras.tsx', why: 'rating star on state, the value is also announced' },
 ];
@@ -118,7 +128,7 @@ for (const file of walk(join(root, 'resources/js'))) {
         const solid = c.bg.filter((b) => b.a === 1);
         const overlay = c.bg.filter((b) => b.a < 1);
         for (const f of c.fg) {
-            const base = solid.length ? solid.map((b) => b.name) : (FILE_BASE[rel] ?? FG_BASE[f.name] ?? ['paper', 'card']);
+            const base = solid.length ? solid.map((b) => b.name) : (FG_BASE[f.name] ?? ['paper', 'card']);
             for (const baseName of base) candidates.push({ rel, line, fg: f, base: baseName, overlay, large });
         }
     }
@@ -135,6 +145,13 @@ for (const file of walk(join(root, 'resources/js'))) {
                 rows.push({ file: `${k.rel}:${k.line}`, theme, fg: `${k.fg.name}${k.fg.a < 1 ? `/${k.fg.a}` : ''}`, bg: `${k.base}${o ? `+${o.name}/${o.a}` : ''}`, ratio: ratio(fg, surf), need: k.large ? LARGE : BODY });
             }
         }
+    }
+}
+
+for (const e of INLINE_FILLS) {
+    for (const fill of e.fills) {
+        const r = ratio(rgb('#ffffff'), rgb(fill));
+        rows.push({ file: e.file, theme: 'both', fg: e.fg, bg: e.why.split(',')[0], ratio: r, need: BODY });
     }
 }
 

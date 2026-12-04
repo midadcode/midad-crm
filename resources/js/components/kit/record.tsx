@@ -54,7 +54,7 @@ export function StageBar({ stages, current, onChange, label }: { stages: Stage[]
 
 export type TimelineItem = { id: string | number; icon?: ReactNode; title: ReactNode; body?: ReactNode; time: string; tone?: 'ink' | 'moss' | 'clay' | 'teal' };
 
-const toneDot = { ink: 'bg-ink text-paper', moss: 'bg-moss text-white', clay: 'bg-clay text-white', teal: 'bg-teal text-white' };
+const toneDot = { ink: 'bg-ink text-paper', moss: 'bg-moss text-on-accent', clay: 'bg-clay text-on-accent', teal: 'bg-teal text-on-accent' };
 
 export function Timeline({ items, emptyText }: { items: TimelineItem[]; emptyText: string }) {
     if (items.length === 0) return <p className="py-6 text-center text-sm text-muted">{emptyText}</p>;
