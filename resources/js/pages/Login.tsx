@@ -44,7 +44,7 @@ export default function Login() {
                 <div className="relative flex items-center gap-2.5">
                     <PencilMark size={34} />
                     <span className="text-xl font-semibold">
-                        مداد <span className="ms-1.5 text-xs tracking-[0.2em] text-faint">CRM</span>
+                        مداد <span className="ms-1.5 text-xs tracking-[0.2em] text-night-faint">CRM</span>
                     </span>
                 </div>
                 <motion.div
@@ -56,7 +56,7 @@ export default function Login() {
                     <p className="font-display text-5xl leading-[1.08] [html[lang=ar]_&]:font-sans [html[lang=ar]_&]:text-4xl [html[lang=ar]_&]:font-semibold [html[lang=ar]_&]:leading-snug">
                         {t('tagline')}
                     </p>
-                    <p className="mt-4 text-[15px] text-faint">{t('login.pitch')}</p>
+                    <p className="mt-4 text-[15px] text-night-faint">{t('login.pitch')}</p>
                 </motion.div>
             </section>
 
@@ -91,7 +91,7 @@ export default function Login() {
                             dir="ltr"
                             value={form.data.email}
                             onChange={(e) => form.setData('email', e.target.value)}
-                            className={`focus-ring h-11 w-full rounded-lg border bg-card px-3 text-sm transition hover:border-ink/40 focus:border-ink ${form.errors.email ? 'border-clay' : 'border-line-strong'}`}
+                            className={`focus-ring h-11 w-full rounded-lg border bg-card px-3 text-sm transition hover:border-ink/40 focus:border-ink ${form.errors.email ? 'border-clay' : 'border-control'}`}
                         />
                         {form.errors.email && <span className="mt-1.5 block text-xs text-clay">{form.errors.email}</span>}
                     </label>
@@ -103,7 +103,7 @@ export default function Login() {
                             dir="ltr"
                             value={form.data.password}
                             onChange={(e) => form.setData('password', e.target.value)}
-                            className={`focus-ring h-11 w-full rounded-lg border bg-card px-3 text-sm transition hover:border-ink/40 focus:border-ink ${form.errors.password ? 'border-clay' : 'border-line-strong'}`}
+                            className={`focus-ring h-11 w-full rounded-lg border bg-card px-3 text-sm transition hover:border-ink/40 focus:border-ink ${form.errors.password ? 'border-clay' : 'border-control'}`}
                         />
                         {form.errors.password && <span className="mt-1.5 block text-xs text-clay">{form.errors.password}</span>}
                     </label>

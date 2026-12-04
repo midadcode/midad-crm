@@ -7,7 +7,7 @@ import { cx } from '@/components/ui';
 export const inputClass =
     'focus-ring h-11 w-full rounded-lg border bg-card px-3 text-sm transition placeholder:text-faint hover:border-ink/40 focus:border-ink disabled:cursor-not-allowed disabled:bg-ink/[0.04] disabled:text-muted';
 
-const border = (invalid?: boolean) => (invalid ? 'border-clay' : 'border-line-strong');
+const border = (invalid?: boolean) => (invalid ? 'border-clay' : 'border-control');
 
 /** Label, hint and error around any control. The control gets the id for aria wiring. */
 export function Field({

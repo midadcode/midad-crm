@@ -149,7 +149,7 @@ export function SavedViews({ store, current, onApply }: { store: ReturnType<type
                                     placeholder={t('views.name')}
                                     aria-label={t('views.name')}
                                     disabled={isEmpty(current)}
-                                    className="focus-ring h-9 min-w-0 flex-1 rounded-lg border border-line-strong bg-paper px-3 text-sm placeholder:text-faint disabled:opacity-50"
+                                    className="focus-ring h-9 min-w-0 flex-1 rounded-lg border border-control bg-paper px-3 text-sm placeholder:text-faint disabled:opacity-50"
                                 />
                                 <Button size="sm" type="submit" disabled={isEmpty(current) || !name.trim()}>
                                     {t('common.save')}

@@ -149,7 +149,7 @@ export function Confirm({
                         data-autofocus
                         busy={busy}
                         onClick={onConfirm}
-                        className={tone === 'danger' ? '!bg-clay !text-white hover:brightness-110' : undefined}
+                        className={tone === 'danger' ? '!bg-clay !text-on-accent hover:brightness-110' : undefined}
                     >
                         {confirmLabel ?? t('modal.confirm')}
                     </Button>

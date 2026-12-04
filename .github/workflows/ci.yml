@@ -80,3 +80,13 @@ jobs:
         run: go install golang.org/x/vuln/cmd/govulncheck@latest
       - name: Scan for known vulnerabilities
         run: govulncheck ./...
+
+  contrast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: WCAG contrast of every text and surface pair
+        run: node scripts/contrast-check.mjs

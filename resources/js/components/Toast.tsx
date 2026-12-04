@@ -19,9 +19,9 @@ const icon: Record<Tone, ReactNode> = {
 };
 const badge: Record<Tone, string> = {
     ok: 'bg-pencil text-night',
-    bad: 'bg-clay text-white',
-    info: 'bg-slate text-white',
-    warn: 'bg-ochre text-white',
+    bad: 'bg-clay text-on-accent',
+    info: 'bg-slate text-on-accent',
+    warn: 'bg-ochre text-on-accent',
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -91,7 +91,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                             <button
                                 onClick={() => dismiss(toast.id)}
                                 aria-label={t('common.close')}
-                                className="focus-ring grid size-7 shrink-0 place-items-center rounded-full text-paper/60 hover:bg-paper/10 hover:text-paper"
+                                className="focus-ring grid size-7 shrink-0 place-items-center rounded-full text-paper/75 hover:bg-paper/10 hover:text-paper"
                             >
                                 <X size={14} />
                             </button>

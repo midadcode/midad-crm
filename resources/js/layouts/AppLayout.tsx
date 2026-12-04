@@ -106,12 +106,12 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                         {collapsed ? <PencilMark size={32} /> : <Wordmark light />}
                     </Link>
                     <div className={cx('flex items-center', collapsed && 'flex-col gap-1')}>
-                        <NotificationsButton className="text-faint hover:text-cream" />
+                        <NotificationsButton className="text-night-faint hover:text-cream" />
                         <button
                             onClick={toggleSidebar}
                             aria-label={t(collapsed ? 'nav.expand' : 'nav.collapse')}
                             aria-expanded={!collapsed}
-                            className="focus-ring grid size-8 place-items-center rounded-lg text-faint transition hover:bg-white/10 hover:text-cream"
+                            className="focus-ring grid size-8 place-items-center rounded-lg text-night-faint transition hover:bg-white/10 hover:text-cream"
                         >
                             <ChevronsLeft size={16} className={cx('transition-transform duration-300 rtl:-scale-x-100', collapsed && 'rotate-180')} />
                         </button>
@@ -120,7 +120,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 <button
                     onClick={openPalette}
                     aria-label={t('cmd.open')}
-                    className={cx('focus-ring mb-4 flex h-10 items-center rounded-xl bg-white/[0.07] text-[13px] text-faint transition hover:bg-white/[0.12] hover:text-cream', collapsed ? 'justify-center' : 'gap-2.5 px-3.5')}
+                    className={cx('focus-ring mb-4 flex h-10 items-center rounded-xl bg-white/[0.07] text-[13px] text-night-faint transition hover:bg-white/[0.12] hover:text-cream', collapsed ? 'justify-center' : 'gap-2.5 px-3.5')}
                 >
                     <Search size={15} />
                     {!collapsed && (
@@ -144,7 +144,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                     className={cx(
                                         'focus-ring relative flex items-center rounded-xl text-[14px] font-medium transition-colors',
                                         collapsed ? 'h-10 justify-center' : 'h-11 gap-3 px-3.5',
-                                        active ? 'text-night' : 'text-faint hover:bg-white/[0.06] hover:text-cream',
+                                        active ? 'text-night' : 'text-night-faint hover:bg-white/[0.06] hover:text-cream',
                                     )}
                                 >
                                     {active && (
@@ -168,7 +168,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                             {!collapsed && (
                                 <div className="min-w-0">
                                     <p className="truncate text-[13px] font-medium">{user.name}</p>
-                                    <p className="truncate text-xs text-faint" dir="ltr">
+                                    <p className="truncate text-xs text-night-faint" dir="ltr">
                                         {user.email}
                                     </p>
                                 </div>
@@ -179,14 +179,14 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                         <button
                             onClick={signOut}
                             aria-label={t('nav.signOut')}
-                            className="focus-ring flex h-9 items-center gap-2 whitespace-nowrap rounded-lg px-2 text-[13px] text-faint transition hover:bg-white/10 hover:text-cream"
+                            className="focus-ring flex h-9 items-center gap-2 whitespace-nowrap rounded-lg px-2 text-[13px] text-night-faint transition hover:bg-white/10 hover:text-cream"
                         >
                             <LogOut size={15} className="rtl:-scale-x-100" />
                             {!collapsed && t('nav.signOut')}
                         </button>
                         <div className={cx('flex items-center', collapsed && 'flex-col')}>
-                            <ThemeToggle className="text-faint hover:text-cream" />
-                            <LanguageToggle compact={collapsed} className="text-faint hover:text-cream" />
+                            <ThemeToggle className="text-night-faint hover:text-cream" />
+                            <LanguageToggle compact={collapsed} className="text-night-faint hover:text-cream" />
                         </div>
                     </div>
                 </div>
@@ -241,7 +241,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                 data-active={active || undefined}
                                 className={cx(
                                     'focus-ring relative flex h-12 w-[62px] flex-none flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-medium',
-                                    active ? 'text-night' : 'text-faint',
+                                    active ? 'text-night' : 'text-night-faint',
                                 )}
                             >
                                 {active && (
