@@ -15,6 +15,7 @@ import (
 	"app/filters"
 	"app/listing"
 	"app/models"
+	"app/pricing"
 )
 
 // FilterSpec is the quote list's filterable fields, served to the filter
@@ -46,30 +47,6 @@ func attach(r *web.Request, defs []models.FieldDefinition, items []models.Quote)
 	return custom.Attach(r, defs, items, func(q *models.Quote) int64 { return q.ID }, setCustom)
 }
 
-type ItemInput struct {
-	ProductID      *int64 `json:"product_id"`
-	Description    string `json:"description"`
-	Quantity       int64  `json:"quantity"`
-	UnitPriceCents int64  `json:"unit_price_cents"`
-}
-
-func Total(items []ItemInput) (int64, string) {
-	var total int64
-	for i, item := range items {
-		if item.Description == "" {
-			return 0, fmt.Sprintf("Item %d needs a description.", i+1)
-		}
-		if item.Quantity <= 0 {
-			return 0, fmt.Sprintf("Item %d needs a quantity of at least 1.", i+1)
-		}
-		if item.UnitPriceCents < 0 {
-			return 0, fmt.Sprintf("Item %d has a negative price.", i+1)
-		}
-		total += item.Quantity * item.UnitPriceCents
-	}
-	return total, ""
-}
-
 type StoreQuote struct {
 	CompanyID  *int64         `json:"company_id"`
 	ContactID  *int64         `json:"contact_id"`
@@ -77,7 +54,7 @@ type StoreQuote struct {
 	Currency   string         `json:"currency"`
 	ValidUntil *date.Date     `json:"valid_until"`
 	Notes      *string        `json:"notes"`
-	Items      []ItemInput    `json:"items"`
+	Items      []pricing.Item `json:"items"`
 	Custom     map[string]any `json:"custom"`
 }
 
@@ -97,7 +74,7 @@ type UpdateQuote struct {
 	DealID     validation.Sometimes[*int64]     `json:"deal_id"`
 	ValidUntil validation.Sometimes[*date.Date] `json:"valid_until"`
 	Notes      validation.Sometimes[*string]    `json:"notes"`
-	Items      []ItemInput                      `json:"items"`
+	Items      []pricing.Item                   `json:"items"`
 	Custom     map[string]any                   `json:"custom"`
 }
 
@@ -154,7 +131,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Invalid("company_id", "A quote needs a company or a contact.")
 	}
 
-	total, problem := Total(form.Items)
+	total, problem := pricing.Total(form.Items)
 	if problem != "" {
 		return web.Invalid("items", problem)
 	}
@@ -236,7 +213,7 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	if form.Items != nil {
-		total, problem := Total(form.Items)
+		total, problem := pricing.Total(form.Items)
 		if problem != "" {
 			return web.Invalid("items", problem)
 		}
