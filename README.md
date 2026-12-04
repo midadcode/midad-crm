@@ -4,7 +4,7 @@
 
 A CRM for small teams, built with the official [Laravel for Go](https://laravel.com/go/docs/installation) framework. Contacts, companies, deals on a pipeline, and a timeline of activities.
 
-> **Status: slice 1 (JSON API), slice 2 (hardening: roles, token expiry, rate limiting), slice 3 (ownership and tasks feed), slice 4 (CSV import/export), CSV import/export, plus the web UI.** Laravel for Go is in beta (pre-1.0), so the framework version is pinned in `go.mod` (`go.laravel.com v0.1.2`) and everything here is covered by tests. The web UI is in `resources/js`.
+> **Status: slice 1 (JSON API), slice 2 (hardening: roles, token expiry, rate limiting), slice 3 (ownership and tasks feed), slice 4 (CSV import/export), slice 5 (products, quotes, invoices), slice 6 (custom fields), plus the web UI.** Laravel for Go is in beta (pre-1.0), so the framework version is pinned in `go.mod` (`go.laravel.com v0.1.2`) and everything here is covered by tests. The web UI is in `resources/js`.
 
 ## What slice 1 includes
 
@@ -13,7 +13,7 @@ A CRM for small teams, built with the official [Laravel for Go](https://laravel.
 - Read-only reports for a dashboard: `/summary` (open value, weighted value, win rate, overdue activities) and `/pipeline` (a kanban-ready board).
 - Bearer-token authentication. Tokens are stored as SHA-256 hashes.
 - SQLite for development and tests. MySQL, MariaDB, and PostgreSQL work by changing the driver.
-- Seed data, a feature test for every endpoint (56 tests), a CI workflow, and a smoke script that runs the real server.
+- Seed data, a feature test for every endpoint (102 tests), a CI workflow, and a smoke script that runs the real server.
 
 ## Slice 2: hardening and roles
 
@@ -41,6 +41,20 @@ A CRM for small teams, built with the official [Laravel for Go](https://laravel.
 - Quotes with line items. Items come in the create/update body (`items: [{product_id?, description, quantity, unit_price_cents}]`); the total is computed on the server. Numbers are automatic (`Q-0001`). A quote moves `draft -> sent -> accepted|declined` with `POST /quotes/{id}/send|accept|decline`. Only a draft can be edited, and a quote needs at least one item before it is sent.
 - `POST /quotes/{id}/invoice` turns an accepted quote into a draft invoice with the same lines.
 - Invoices work like quotes, with `due_on` and `draft -> sent -> paid` (or `void`). Paying records `paid_at`. Numbers are automatic (`INV-0001`). Deleting a quote or invoice cascades its items.
+
+## Slice 6: custom fields
+
+A workspace can add its own fields to contacts, companies, deals, products, quotes, invoices and activities without a migration.
+
+- A definition is a module, a key (derived from the English label when you leave it out), bilingual labels, a type, and the flags that decide where it shows: `show_in_list`, `show_in_detail`, `show_in_filter`. Types: `text`, `long_text`, `email`, `phone`, `url`, `number`, `money`, `boolean`, `date`, `datetime`, `select`, `multi_select`, `user`.
+- `GET /{module}/fields` lists a module's active definitions for every role, because every role renders forms and columns. Managing definitions (`/field-definitions`, including `PUT /field-definitions/reorder`) is admin only.
+- Records carry their values in a `custom` object on create, update, list and show: `"custom": {"preferred_language": "ar"}`. On update, a key you leave out keeps its value and `null` clears it.
+- Custom keys filter like built-in ones and combine with them: `?region=Cairo&status=won`. A `multi_select` takes `contains` (`?products[contains]=crm`); the other types take the same operators their kind supports elsewhere.
+- Lists sort on custom keys: `?sort=region`, `?sort=-seats`. Records without a value sort last in both directions.
+- The CSV export appends every active field as a column and the import reads those columns back through the same validation, so an export re-imports without loss.
+- Changing a field's type converts the stored values in the same transaction (text to select, number to money and back, date to datetime, select to multi-select and back) and refuses the change, naming the record, when a value has no equivalent. Narrowing a select's options is refused while a stored value would be orphaned.
+- `DELETE /field-definitions/{id}` deactivates a field: it disappears everywhere a client reads, and its values stay, so reactivating restores them. `?purge=1` deletes it and its values, and needs `?force=1` while any record still holds one.
+- `CRM_SEED_CUSTOM_FIELDS=1 go run . db:seed` adds example fields and values (preferred language, LinkedIn profile, budget approved, procurement stage) so a fresh environment has something real to build against.
 
 ## Quick start
 
@@ -74,7 +88,7 @@ go test ./...
 
 Base path: `/api/v1`. Every route except `/version` needs `Authorization: Bearer <token>`. Errors are JSON: `401` without a valid token, `404` for a missing record, `422` with per-field messages for invalid input.
 
-Lists return a paginator (`data`, `current_page`, `last_page`, `total`, `next_page_url`, and so on), 25 rows per page, with `?page=N`. Single records return `{"data": {...}}`. Money is an integer in minor units (`amount_cents`) with a three-letter `currency` (default `EGP`).
+Lists return a paginator (`data`, `current_page`, `last_page`, `total`, `next_page_url`, and so on), 25 rows per page, with `?page=N`. Every list takes `?q=` where the module has a search, filter parameters by field name (custom fields included), and `?sort=<field>` or `?sort=-<field>`. Single records return `{"data": {...}}`. Money is an integer in minor units (`amount_cents`) with a three-letter `currency` (default `EGP`).
 
 | Method | Path | Notes |
 | --- | --- | --- |
@@ -83,6 +97,10 @@ Lists return a paginator (`data`, `current_page`, `last_page`, `total`, `next_pa
 | GET | `/pipeline` | Every stage with its deals, `deals_count`, and `total_cents` |
 | GET | `/pipeline-stages` | Stages in order |
 | GET | `/users` | Every user: id, name, email, role |
+| GET | `/{module}/fields` | A module's active custom fields, for every role |
+| GET POST | `/field-definitions` | Admin. `?module=` narrows the list, inactive fields included |
+| GET PATCH DELETE | `/field-definitions/{id}` | Admin. DELETE deactivates; `?purge=1&force=1` deletes the field and its values |
+| PUT | `/field-definitions/reorder` | Admin. Body `{"module": "contacts", "ids": [...]}` covering every field once |
 | GET | `/contacts/export` | CSV download |
 | POST | `/contacts/import` | Multipart `file`. Upserts by email. Returns created/updated/skipped/errors |
 | GET | `/companies/export` | CSV download |
@@ -144,7 +162,8 @@ Inertia, React, and Tailwind. Arabic by default with an English toggle (stored i
 3. Tasks and ownership: record owners, activity assignees, tasks feed (done).
 4. CSV import and export (done).
 5. Web UI: dashboard, pipeline board, record pages, tasks page, CSV import/export, login, Arabic and English (done).
-6. Email logging, reminders, products and quotes, invoices, and reports. Teams.
+6. Custom fields on every module (done).
+7. Email logging, reminders, and reports. Teams.
 
 ## License
 
