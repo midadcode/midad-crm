@@ -24,6 +24,7 @@ import (
 	"app/handlers/summary"
 	"app/handlers/tasks"
 	"app/handlers/users"
+	"app/handlers/views"
 	access "app/middleware"
 )
 
@@ -39,9 +40,16 @@ func API(route *routing.Router, cfg *config.Config) {
 	read.Get("/pipeline", pipeline.Show)
 	read.Get("/pipeline-stages", pipelinestages.Index)
 	read.Get("/users", users.Index)
+
+	// Saved views are personal settings, so every role (including viewers)
+	// manages its own; the handlers scope every change to the owner.
+	read.Resource("views", routing.Resource{Index: views.Index, Show: views.Show, Store: views.Store, Update: views.Update, Destroy: views.Destroy})
 	read.Get("/tasks", tasks.Index)
 	read.Get("/contacts/export", csvex.ExportContacts)
 	read.Get("/companies/export", csvex.ExportCompanies)
+	read.Get("/contacts/filters", contacts.Filters)
+	read.Get("/companies/filters", companies.Filters)
+	read.Get("/deals/filters", deals.Filters)
 	write.Post("/contacts/import", csvex.ImportContacts)
 	write.Post("/companies/import", csvex.ImportCompanies)
 

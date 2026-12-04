@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { PencilMark, Wordmark } from '@/components/Logo';
-import { NotificationsButton } from '@/components/Notifications';
+import { NotificationsButton, NotificationsProvider } from '@/components/Notifications';
 import { CommandPalette } from '@/components/kit/CommandPalette';
 import { Avatar, cx } from '@/components/ui';
 import { useI18n, type TKey } from '@/lib/i18n';
@@ -99,6 +99,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
     return (
         <MotionConfig reducedMotion="user">
+        <NotificationsProvider>
         <div className="paper-grid min-h-screen">
             {/* desktop sidebar */}
             <aside className={cx('fixed inset-y-0 start-0 z-40 hidden flex-col bg-graphite py-6 text-cream transition-[width] duration-300 ease-out md:flex', collapsed ? 'w-[76px] px-3' : 'w-[248px] px-4')}>
@@ -260,6 +261,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 </LayoutGroup>
             </nav>
         </div>
+        </NotificationsProvider>
         </MotionConfig>
     );
 }
