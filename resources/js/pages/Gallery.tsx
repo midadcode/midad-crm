@@ -109,7 +109,7 @@ function AdvancedDemo({ lang }: { lang: 'en' | 'ar' }) {
     const [side, setSide] = useState<'start' | 'end' | 'bottom' | null>(null);
     const toast = useToast();
     const search = useMemo(() => (q: string) => new Promise<ComboOption[]>((r) => setTimeout(() => r(k.people.filter((p) => p.toLowerCase().includes(q.toLowerCase())).map((p, i) => ({ value: p, label: p, hint: ['CRM', 'Sales', 'Ops'][i % 3] }))), 450)), [k]);
-    const cols = [{ id: 'new', title: k.cols[0], tone: '#64748b' }, { id: 'neg', title: k.cols[1], tone: '#b45309' }, { id: 'won', title: k.cols[2], tone: '#4d7c0f' }];
+    const cols = [{ id: 'new', title: k.cols[0], tone: 'var(--color-slate)' }, { id: 'neg', title: k.cols[1], tone: 'var(--color-ochre)' }, { id: 'won', title: k.cols[2], tone: 'var(--color-moss)' }];
     return (
         <>
             <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">

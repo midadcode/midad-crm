@@ -1,9 +1,9 @@
 export function PencilMark({ size = 28 }: { size?: number }) {
     return (
         <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden>
-            <rect width="32" height="32" rx="9" fill="#f2b705" />
-            <path d="M9 23l1.2-4.6L20.4 8.2a1.6 1.6 0 012.3 0l1.1 1.1a1.6 1.6 0 010 2.3L13.6 21.8 9 23z" fill="#1c1b19" />
-            <path d="M18.6 10l3.4 3.4" stroke="#f2b705" strokeWidth="1.6" />
+            <rect width="32" height="32" rx="9" fill="var(--color-pencil)" />
+            <path d="M9 23l1.2-4.6L20.4 8.2a1.6 1.6 0 012.3 0l1.1 1.1a1.6 1.6 0 010 2.3L13.6 21.8 9 23z" fill="var(--color-night)" />
+            <path d="M18.6 10l3.4 3.4" stroke="var(--color-pencil)" strokeWidth="1.6" />
         </svg>
     );
 }
