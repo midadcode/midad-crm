@@ -2,7 +2,6 @@ package activities
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"go.laravel.com/db"
@@ -13,6 +12,7 @@ import (
 
 	"app/custom"
 	"app/filters"
+	"app/listing"
 	"app/models"
 )
 
@@ -36,11 +36,7 @@ var FilterSpec = filters.Spec{
 // Filters lists the filterable fields and operators for the UI's filter
 // builder, custom fields included.
 func Filters(r *web.Request) *web.Response {
-	spec, _, err := custom.FilterSpec(r, custom.Activities, FilterSpec)
-	if err != nil {
-		return web.Fail(err)
-	}
-	return web.JSON(map[string]any{"data": filters.Meta(spec)})
+	return listing.Filters(r, custom.Activities, FilterSpec)
 }
 
 func setCustom(activity *models.Activity, values map[string]any) {
@@ -102,43 +98,22 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	spec, defs, err := custom.FilterSpec(r, custom.Activities, FilterSpec)
-	if err != nil {
-		return web.Fail(err)
-	}
-	clauses, err := filters.Parse(r.URL.Query(), spec)
-	if err != nil {
-		var invalid *filters.Error
-		if errors.As(err, &invalid) {
-			return web.Invalid(invalid.Field, invalid.Message)
-		}
-		return web.Fail(err)
-	}
 
-	query := model.Query[models.Activity]().Latest("created_at").OrderByDesc("id")
-	if input.Open {
-		query = query.WhereNull("completed_at")
-	}
-	query = filters.Apply(query, clauses)
-	if sort := r.URL.Query().Get("sort"); sort != "" {
-		var ok bool
-		query = query.Reorder()
-		if query, ok = filters.Order(query, "activities", sort, spec); !ok {
-			return web.Invalid("sort", "The sort field is not filterable on this module.")
-		}
-	}
-
-	page, err := query.Paginate(r, r.Page(25))
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	items := page.Items()
-	if err := attach(r, defs, items); err != nil {
-		return web.Fail(err)
-	}
-
-	return web.JSON(page)
+	return listing.Handle(r, listing.Query[models.Activity]{
+		Module: custom.Activities,
+		Spec:   FilterSpec,
+		Default: func() *model.Builder[models.Activity] {
+			return model.Query[models.Activity]().Latest("created_at").OrderByDesc("id")
+		},
+		Search: nil,
+		Narrow: func(query *model.Builder[models.Activity]) (*model.Builder[models.Activity], *web.Response) {
+			if input.Open {
+				query = query.WhereNull("completed_at")
+			}
+			return query, nil
+		},
+		Attach: attach,
+	})
 }
 
 func Show(r *web.Request) *web.Response {

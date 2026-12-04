@@ -2,7 +2,6 @@ package companies
 
 import (
 	"context"
-	"errors"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -12,6 +11,7 @@ import (
 
 	"app/custom"
 	"app/filters"
+	"app/listing"
 	"app/models"
 )
 
@@ -33,11 +33,7 @@ var FilterSpec = filters.Spec{
 // Filters lists the filterable fields and operators for the UI's filter
 // builder, custom fields included.
 func Filters(r *web.Request) *web.Response {
-	spec, _, err := custom.FilterSpec(r, custom.Companies, FilterSpec)
-	if err != nil {
-		return web.Fail(err)
-	}
-	return web.JSON(map[string]any{"data": filters.Meta(spec)})
+	return listing.Filters(r, custom.Companies, FilterSpec)
 }
 
 func setCustom(company *models.Company, values map[string]any) {
@@ -107,47 +103,15 @@ func (f *UpdateCompany) Rules() validation.Rules {
 }
 
 func Index(r *web.Request) *web.Response {
-	input, err := r.Query[listQuery]()
-	if err != nil {
-		return web.Fail(err)
-	}
-	spec, defs, err := custom.FilterSpec(r, custom.Companies, FilterSpec)
-	if err != nil {
-		return web.Fail(err)
-	}
-	clauses, err := filters.Parse(r.URL.Query(), spec)
-	if err != nil {
-		var invalid *filters.Error
-		if errors.As(err, &invalid) {
-			return web.Invalid(invalid.Field, invalid.Message)
-		}
-		return web.Fail(err)
-	}
-
-	query := model.Query[models.Company]().OrderBy("name").OrderBy("id")
-	if input.Q != "" {
-		query = query.WhereLike("name", "%"+input.Q+"%", false)
-	}
-	query = filters.Apply(query, clauses)
-	if sort := r.URL.Query().Get("sort"); sort != "" {
-		var ok bool
-		query = query.Reorder()
-		if query, ok = filters.Order(query, "companies", sort, spec); !ok {
-			return web.Invalid("sort", "The sort field is not filterable on this module.")
-		}
-	}
-
-	page, err := query.Paginate(r, r.Page(25))
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	items := page.Items()
-	if err := attach(r, defs, items); err != nil {
-		return web.Fail(err)
-	}
-
-	return web.JSON(page)
+	return listing.Handle(r, listing.Query[models.Company]{
+		Module: custom.Companies,
+		Spec:   FilterSpec,
+		Default: func() *model.Builder[models.Company] {
+			return model.Query[models.Company]().OrderBy("name").OrderBy("id")
+		},
+		Search: []string{"name"},
+		Attach: attach,
+	})
 }
 
 func Show(r *web.Request) *web.Response {

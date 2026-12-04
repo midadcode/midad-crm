@@ -2,7 +2,6 @@ package products
 
 import (
 	"context"
-	"errors"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -12,6 +11,7 @@ import (
 
 	"app/custom"
 	"app/filters"
+	"app/listing"
 	"app/models"
 )
 
@@ -31,11 +31,7 @@ var FilterSpec = filters.Spec{
 // Filters lists the filterable fields and operators for the UI's filter
 // builder, custom fields included.
 func Filters(r *web.Request) *web.Response {
-	spec, _, err := custom.FilterSpec(r, custom.Products, FilterSpec)
-	if err != nil {
-		return web.Fail(err)
-	}
-	return web.JSON(map[string]any{"data": filters.Meta(spec)})
+	return listing.Filters(r, custom.Products, FilterSpec)
 }
 
 func setCustom(product *models.Product, values map[string]any) {
@@ -93,49 +89,22 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	spec, defs, err := custom.FilterSpec(r, custom.Products, FilterSpec)
-	if err != nil {
-		return web.Fail(err)
-	}
-	clauses, err := filters.Parse(r.URL.Query(), spec)
-	if err != nil {
-		var invalid *filters.Error
-		if errors.As(err, &invalid) {
-			return web.Invalid(invalid.Field, invalid.Message)
-		}
-		return web.Fail(err)
-	}
 
-	query := model.Query[models.Product]().OrderBy("name").OrderBy("id")
-	if input.Q != "" {
-		like := "%" + input.Q + "%"
-		query = query.WhereGroup(func(q *model.Builder[models.Product]) *model.Builder[models.Product] {
-			return q.WhereLike("name", like, false).OrWhereLike("sku", like, false)
-		})
-	}
-	if input.Active {
-		query = query.WhereEq("active", true)
-	}
-	query = filters.Apply(query, clauses)
-	if sort := r.URL.Query().Get("sort"); sort != "" {
-		var ok bool
-		query = query.Reorder()
-		if query, ok = filters.Order(query, "products", sort, spec); !ok {
-			return web.Invalid("sort", "The sort field is not filterable on this module.")
-		}
-	}
-
-	page, err := query.Paginate(r, r.Page(25))
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	items := page.Items()
-	if err := attach(r, defs, items); err != nil {
-		return web.Fail(err)
-	}
-
-	return web.JSON(page)
+	return listing.Handle(r, listing.Query[models.Product]{
+		Module: custom.Products,
+		Spec:   FilterSpec,
+		Default: func() *model.Builder[models.Product] {
+			return model.Query[models.Product]().OrderBy("name").OrderBy("id")
+		},
+		Search: []string{"name", "sku"},
+		Narrow: func(query *model.Builder[models.Product]) (*model.Builder[models.Product], *web.Response) {
+			if input.Active {
+				query = query.WhereEq("active", true)
+			}
+			return query, nil
+		},
+		Attach: attach,
+	})
 }
 
 func Show(r *web.Request) *web.Response {
