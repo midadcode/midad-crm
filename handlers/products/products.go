@@ -1,16 +1,37 @@
 package products
 
 import (
+	"errors"
+
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/filters"
 	"app/models"
 )
 
-type Filters struct {
+// FilterSpec is the product list's filterable fields, served to the filter
+// builder at /products/filters and applied by Index.
+var FilterSpec = filters.Spec{
+	"sku":         {Column: "sku", Kind: filters.String},
+	"name":        {Column: "name", Kind: filters.String},
+	"description": {Column: "description", Kind: filters.String},
+	"currency":    {Column: "currency", Kind: filters.String},
+	"price_cents": {Column: "price_cents", Kind: filters.Integer},
+	"created_at":  {Column: "created_at", Kind: filters.DateTime},
+	"updated_at":  {Column: "updated_at", Kind: filters.DateTime},
+}
+
+// Filters lists the filterable fields and operators for the UI's filter
+// builder.
+func Filters(r *web.Request) *web.Response {
+	return web.JSON(map[string]any{"data": filters.Meta(FilterSpec)})
+}
+
+type listQuery struct {
 	Q      string `json:"q"`
 	Active bool   `json:"active"`
 }
@@ -51,21 +72,30 @@ func (f *UpdateProduct) Rules() validation.Rules {
 }
 
 func Index(r *web.Request) *web.Response {
-	filters, err := r.Query[Filters]()
+	input, err := r.Query[listQuery]()
 	if err != nil {
+		return web.Fail(err)
+	}
+	clauses, err := filters.Parse(r.URL.Query(), FilterSpec)
+	if err != nil {
+		var invalid *filters.Error
+		if errors.As(err, &invalid) {
+			return web.Invalid(invalid.Field, invalid.Message)
+		}
 		return web.Fail(err)
 	}
 
 	query := model.Query[models.Product]().OrderBy("name").OrderBy("id")
-	if filters.Q != "" {
-		like := "%" + filters.Q + "%"
+	if input.Q != "" {
+		like := "%" + input.Q + "%"
 		query = query.WhereGroup(func(q *model.Builder[models.Product]) *model.Builder[models.Product] {
 			return q.WhereLike("name", like, false).OrWhereLike("sku", like, false)
 		})
 	}
-	if filters.Active {
+	if input.Active {
 		query = query.WhereEq("active", true)
 	}
+	query = filters.Apply(query, clauses)
 
 	page, err := query.Paginate(r, r.Page(25))
 	if err != nil {

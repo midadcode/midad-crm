@@ -1,6 +1,7 @@
 package activities
 
 import (
+	"errors"
 	"time"
 
 	"go.laravel.com/db"
@@ -9,16 +10,34 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/filters"
 	"app/models"
 )
 
-type Filters struct {
-	Kind         string `json:"kind"`
-	ContactID    int64  `json:"contact_id"`
-	CompanyID    int64  `json:"company_id"`
-	DealID       int64  `json:"deal_id"`
-	AssignedToID int64  `json:"assigned_to_id"`
-	Open         bool   `json:"open"`
+// FilterSpec is the activity list's filterable fields, served to the filter
+// builder at /activities/filters and applied by Index. open stays a
+// module-specific parameter (completed_at IS NULL).
+var FilterSpec = filters.Spec{
+	"kind":           {Column: "kind", Kind: filters.String},
+	"subject":        {Column: "subject", Kind: filters.String},
+	"contact_id":     {Column: "contact_id", Kind: filters.Integer},
+	"company_id":     {Column: "company_id", Kind: filters.Integer},
+	"deal_id":        {Column: "deal_id", Kind: filters.Integer},
+	"assigned_to_id": {Column: "assigned_to_id", Kind: filters.Integer},
+	"due_at":         {Column: "due_at", Kind: filters.DateTime},
+	"completed_at":   {Column: "completed_at", Kind: filters.DateTime},
+	"created_at":     {Column: "created_at", Kind: filters.DateTime},
+	"updated_at":     {Column: "updated_at", Kind: filters.DateTime},
+}
+
+// Filters lists the filterable fields and operators for the UI's filter
+// builder.
+func Filters(r *web.Request) *web.Response {
+	return web.JSON(map[string]any{"data": filters.Meta(FilterSpec)})
+}
+
+type listQuery struct {
+	Open bool `json:"open"`
 }
 
 type StoreActivity struct {
@@ -62,30 +81,24 @@ func (f *UpdateActivity) Rules() validation.Rules {
 }
 
 func Index(r *web.Request) *web.Response {
-	filters, err := r.Query[Filters]()
+	input, err := r.Query[listQuery]()
 	if err != nil {
+		return web.Fail(err)
+	}
+	clauses, err := filters.Parse(r.URL.Query(), FilterSpec)
+	if err != nil {
+		var invalid *filters.Error
+		if errors.As(err, &invalid) {
+			return web.Invalid(invalid.Field, invalid.Message)
+		}
 		return web.Fail(err)
 	}
 
 	query := model.Query[models.Activity]().Latest("created_at").OrderByDesc("id")
-	if filters.Kind != "" {
-		query = query.WhereEq("kind", filters.Kind)
-	}
-	if filters.ContactID != 0 {
-		query = query.WhereEq("contact_id", filters.ContactID)
-	}
-	if filters.CompanyID != 0 {
-		query = query.WhereEq("company_id", filters.CompanyID)
-	}
-	if filters.DealID != 0 {
-		query = query.WhereEq("deal_id", filters.DealID)
-	}
-	if filters.AssignedToID != 0 {
-		query = query.WhereEq("assigned_to_id", filters.AssignedToID)
-	}
-	if filters.Open {
+	if input.Open {
 		query = query.WhereNull("completed_at")
 	}
+	query = filters.Apply(query, clauses)
 
 	page, err := query.Paginate(r, r.Page(25))
 	if err != nil {
