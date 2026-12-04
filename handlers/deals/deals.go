@@ -1,6 +1,7 @@
 package deals
 
 import (
+	"errors"
 	"slices"
 
 	"go.laravel.com/date"
@@ -11,16 +12,37 @@ import (
 	"go.laravel.com/web"
 
 	"app/actions"
+	"app/filters"
 	"app/models"
 )
 
-type Filters struct {
-	Q         string `json:"q"`
-	Status    string `json:"status"`
-	StageID   int64  `json:"stage_id"`
-	CompanyID int64  `json:"company_id"`
-	ContactID int64  `json:"contact_id"`
-	OwnerID   int64  `json:"owner_id"`
+// filterSpec is the deal list's filterable fields, served to the filter
+// builder at /deals/filters and applied by Index. status and stage_id stay
+// module-specific parameters: status maps stage kinds to stage IDs.
+var filterSpec = filters.Spec{
+	"title":             {Column: "title", Kind: filters.String},
+	"amount_cents":      {Column: "amount_cents", Kind: filters.Integer},
+	"currency":          {Column: "currency", Kind: filters.String},
+	"pipeline_stage_id": {Column: "pipeline_stage_id", Kind: filters.Integer},
+	"company_id":        {Column: "company_id", Kind: filters.Integer},
+	"contact_id":        {Column: "contact_id", Kind: filters.Integer},
+	"owner_id":          {Column: "owner_id", Kind: filters.Integer},
+	"expected_close_on": {Column: "expected_close_on", Kind: filters.Date},
+	"closed_at":         {Column: "closed_at", Kind: filters.DateTime},
+	"created_at":        {Column: "created_at", Kind: filters.DateTime},
+	"updated_at":        {Column: "updated_at", Kind: filters.DateTime},
+}
+
+// Filters lists the filterable fields and operators for the UI's filter
+// builder.
+func Filters(r *web.Request) *web.Response {
+	return web.JSON(map[string]any{"data": filters.Meta(filterSpec)})
+}
+
+type listQuery struct {
+	Q       string `json:"q"`
+	Status  string `json:"status"`
+	StageID int64  `json:"stage_id"`
 }
 
 type StoreDeal struct {
@@ -72,32 +94,32 @@ func (f *UpdateDeal) Rules() validation.Rules {
 }
 
 func Index(r *web.Request) *web.Response {
-	filters, err := r.Query[Filters]()
+	input, err := r.Query[listQuery]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	if filters.Status != "" && !slices.Contains(models.StageKinds, filters.Status) {
+	if input.Status != "" && !slices.Contains(models.StageKinds, input.Status) {
 		return web.Invalid("status", "The selected status is invalid.")
+	}
+	clauses, err := filters.Parse(r.URL.Query(), filterSpec)
+	if err != nil {
+		var invalid *filters.Error
+		if errors.As(err, &invalid) {
+			return web.Invalid(invalid.Field, invalid.Message)
+		}
+		return web.Fail(err)
 	}
 
 	query := model.Query[models.Deal]().With("company", "contact", "pipeline_stage", "owner").Latest("created_at").OrderByDesc("id")
-	if filters.Q != "" {
-		query = query.WhereLike("title", "%"+filters.Q+"%", false)
+	if input.Q != "" {
+		query = query.WhereLike("title", "%"+input.Q+"%", false)
 	}
-	if filters.StageID != 0 {
-		query = query.WhereEq("pipeline_stage_id", filters.StageID)
+	if input.StageID != 0 {
+		query = query.WhereEq("pipeline_stage_id", input.StageID)
 	}
-	if filters.CompanyID != 0 {
-		query = query.WhereEq("company_id", filters.CompanyID)
-	}
-	if filters.ContactID != 0 {
-		query = query.WhereEq("contact_id", filters.ContactID)
-	}
-	if filters.OwnerID != 0 {
-		query = query.WhereEq("owner_id", filters.OwnerID)
-	}
-	if filters.Status != "" {
-		stageIDs, err := model.Query[models.PipelineStage]().WhereEq("kind", filters.Status).Pluck[int64](r, "id")
+	query = filters.Apply(query, clauses)
+	if input.Status != "" {
+		stageIDs, err := model.Query[models.PipelineStage]().WhereEq("kind", input.Status).Pluck[int64](r, "id")
 		if err != nil {
 			return web.Fail(err)
 		}
