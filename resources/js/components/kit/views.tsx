@@ -20,7 +20,7 @@ export function useSavedViews(module: string, enabled: boolean) {
         views: data?.data ?? [],
         isOwn: (v: SavedView) => v.user_id === userId,
         save: async (name: string, state: ViewState, shared: boolean) => {
-            await api('POST', '/views', { module, name, shared, filters: { ...state.filters, ...(state.q ? { q: state.q } : {}) } });
+            await api('POST', '/views', { module, name, shared, filters: { ...Object.fromEntries(Object.entries(state.filters).filter(([, v]) => v !== '')), ...(state.q ? { q: state.q } : {}) } });
             await reload();
         },
         setShared: async (v: SavedView, shared: boolean) => {

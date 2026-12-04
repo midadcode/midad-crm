@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ActivityRow } from '@/components/ActivityRow';
 import { Segmented } from '@/components/DataTable';
 import { Drawer } from '@/components/Drawer';
+import { FilterBar, FilterTools, SelectInput, useListFilters } from '@/components/kit';
 import { ActivityForm } from '@/components/forms';
 import { useToast } from '@/components/Toast';
 import { Button, Card, Empty, PageHeader, Skeleton } from '@/components/ui';
@@ -20,9 +21,10 @@ export default function Index() {
     const [view, setView] = useState<View>('open');
     const [kind, setKind] = useState('');
     const [page, setPage] = useState(1);
+    const lf = useListFilters('activities', '/activities', ['kind', 'view'], true);
     const [editing, setEditing] = useState<Activity | 'new' | null>(null);
     const { data, loading, reload } = useApi<Paginator<Activity>>(
-        `/activities${qs({ open: view === 'open', kind, page: page > 1 ? page : null })}`,
+        `/activities${qs({ open: view === 'open', kind, page: page > 1 ? page : null, ...lf.params })}`,
     );
 
     const rows = (data?.data ?? []).filter((a) => (view === 'open' ? !a.completed_at : !!a.completed_at));
@@ -54,7 +56,7 @@ export default function Index() {
                     </Button>
                 }
             />
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <FilterBar active={lf.chips} onClear={() => lf.setRules([])}>
                 <Segmented
                     id="act-view"
                     value={view}
@@ -67,23 +69,28 @@ export default function Index() {
                         { value: 'done', label: t('activities.done') },
                     ]}
                 />
-                <select
+                <SelectInput
                     value={kind}
                     onChange={(e) => {
                         setKind(e.target.value);
                         setPage(1);
                     }}
                     aria-label={t('activities.kind')}
-                    className="focus-ring h-10 rounded-lg border border-line-strong bg-card px-3 text-sm"
-                >
-                    <option value="">{t('activities.allKinds')}</option>
-                    {(['call', 'meeting', 'task', 'email', 'note'] as const).map((k) => (
-                        <option key={k} value={k}>
-                            {t(`kind.${k}`)}
-                        </option>
-                    ))}
-                </select>
-            </div>
+                    className="!h-10 !w-auto"
+                    options={[{ value: '', label: t('activities.allKinds') }, ...(['call', 'meeting', 'task', 'email', 'note'] as const).map((k) => ({ value: k, label: t(`kind.${k}`) }))]}
+                />
+                <FilterTools
+                    lf={lf}
+                    q=""
+                    fixedValues={{ view, kind }}
+                    onChange={() => setPage(1)}
+                    onApply={(v) => {
+                        setView(v.filters.view === 'done' ? 'done' : 'open');
+                        setKind(v.filters.kind ?? '');
+                        setPage(1);
+                    }}
+                />
+            </FilterBar>
             <Card className="px-5 md:px-6">
                 {!data ? (
                     <div className="space-y-3 py-5">

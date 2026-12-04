@@ -9,6 +9,7 @@ const clientName = (d: Doc) => d.company?.name ?? (d.contact ? `${d.contact.firs
 const make = (kind: 'quotes' | 'invoices', statuses: string[]) =>
     defineResource<Doc>({
         key: kind,
+        filterable: true,
         endpoint: `/${kind}`,
         title: `${kind}.title`,
         subtitle: `${kind}.subtitle`,

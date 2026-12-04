@@ -4,6 +4,7 @@ import type { Product } from '@/lib/types';
 
 export const products = defineResource<Product>({
     key: 'products',
+    filterable: true,
     endpoint: '/products',
     title: 'products.title',
     subtitle: 'products.subtitle',
