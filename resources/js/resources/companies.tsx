@@ -4,6 +4,7 @@ import type { Company } from '@/lib/types';
 
 export const companies = defineResource<Company>({
     key: 'companies',
+    filterable: true,
     endpoint: '/companies',
     title: 'companies.title',
     subtitle: 'companies.subtitle',

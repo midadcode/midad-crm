@@ -50,7 +50,7 @@ func TestASavedViewIsValidatedAgainstItsModule(t *testing.T) {
 	user := client.Create(factories.User)
 
 	client.ActingAs(&user).PostJSON("/api/v1/views", map[string]any{
-		"module": "quotes", "name": "Nope",
+		"module": "projects", "name": "Nope",
 	}).AssertUnprocessable().AssertInvalid("module")
 	client.ActingAs(&user).PostJSON("/api/v1/views", map[string]any{
 		"module": "deals", "name": "Bad field", "filters": map[string]any{"bogus[contains]": "x"},
@@ -64,7 +64,7 @@ func TestASavedViewIsValidatedAgainstItsModule(t *testing.T) {
 	client.ActingAs(&user).PostJSON("/api/v1/views", map[string]any{
 		"module": "deals", "name": "Bad sort", "sort": "-bogus",
 	}).AssertUnprocessable().AssertInvalid("sort")
-	client.ActingAs(&user).GetJSON("/api/v1/views?module=quotes").AssertUnprocessable().AssertInvalid("module")
+	client.ActingAs(&user).GetJSON("/api/v1/views?module=projects").AssertUnprocessable().AssertInvalid("module")
 }
 
 func TestViewNamesAreUniquePerUserAndModuleOnly(t *testing.T) {

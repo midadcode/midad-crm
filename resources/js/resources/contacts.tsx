@@ -8,6 +8,7 @@ export const statusTone = { lead: 'slate', prospect: 'ochre', customer: 'moss', 
 
 export const contacts = defineResource<Contact>({
     key: 'contacts',
+    filterable: true,
     endpoint: '/contacts',
     title: 'contacts.title',
     subtitle: 'contacts.subtitle',

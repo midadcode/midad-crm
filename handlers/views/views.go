@@ -17,9 +17,13 @@ import (
 	"go.laravel.com/web"
 
 	"app/filters"
+	"app/handlers/activities"
 	"app/handlers/companies"
 	"app/handlers/contacts"
 	"app/handlers/deals"
+	"app/handlers/invoices"
+	"app/handlers/products"
+	"app/handlers/quotes"
 	"app/models"
 )
 
@@ -27,9 +31,13 @@ import (
 // view is only stored when its filters would pass the list endpoint's own
 // validation.
 var moduleSpecs = map[string]filters.Spec{
-	"contacts":  contacts.FilterSpec,
-	"companies": companies.FilterSpec,
-	"deals":     deals.FilterSpec,
+	"contacts":   contacts.FilterSpec,
+	"companies":  companies.FilterSpec,
+	"deals":      deals.FilterSpec,
+	"products":   products.FilterSpec,
+	"quotes":     quotes.FilterSpec,
+	"invoices":   invoices.FilterSpec,
+	"activities": activities.FilterSpec,
 }
 
 type StoreView struct {
