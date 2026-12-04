@@ -23,3 +23,13 @@ export function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, on
 
 /** Turns Arabic-Indic digits into Latin ones so typed or pasted numbers parse. */
 export const toLatinDigits = (v: string) => v.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+
+/** An ISO timestamp as the value of a date or datetime-local input, in local time. */
+export function toLocalInput(iso: string | null | undefined, withTime: boolean): string {
+    if (!iso) return '';
+    const d = new Date(iso);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+    return withTime ? `${day}T${pad(d.getHours())}:${pad(d.getMinutes())}` : day;
+}

@@ -3,64 +3,99 @@ import { Plus, SlidersHorizontal, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Button } from '@/components/ui';
 import { useApi } from '@/lib/api';
+import { defLabel, optionLabel, type FieldDef } from '@/lib/customFields';
 import { useI18n, type TKey } from '@/lib/i18n';
+import { UserSelect } from '@/components/UserSelect';
+import { useFieldDefs } from './customfields';
 import { DatePicker, fromISODate, toISODate } from './extras';
 import { SelectInput, TextInput } from './fields';
 import { ease, useDismiss } from './shared';
 import type { ActiveFilter } from './navigation';
 import { SavedViews, useSavedViews, type ViewState } from './views';
 
-export type FieldMeta = { field: string; kind: 'string' | 'integer' | 'date' | 'datetime'; operators: string[] };
+export type FieldMeta = { field: string; kind: 'string' | 'number' | 'integer' | 'boolean' | 'date' | 'datetime' | 'multi_select'; operators: string[] };
+/** A filterable field as the builder shows it: the API's meta, a label, and the custom definition it came from. */
+export type FilterField = FieldMeta & { label: string; def?: FieldDef };
 export type Rule = { id: string; field: string; op: string; value: string };
 
 /** The API serves money as integer cents; people type major units. */
-const scale = (field: string) => (field.endsWith('_cents') ? 100 : 1);
+const scaleOf = (fields: FilterField[], name: string) => (name.endsWith('_cents') || fields.find((f) => f.field === name)?.def?.type === 'money' ? 100 : 1);
 const mapParts = (value: string, fn: (v: string) => string) => value.split(',').map((p) => fn(p.trim())).join(',');
-const toWire = (field: string, value: string) => (scale(field) === 1 ? value : mapParts(value, (p) => (p === '' ? p : String(Math.round(Number(p) * scale(field))))));
-const fromWire = (field: string, value: string) => (scale(field) === 1 ? value : mapParts(value, (p) => String(Number(p) / scale(field))));
+const toWire = (scale: number, value: string) => (scale === 1 ? value : mapParts(value, (p) => (p === '' ? p : String(Math.round(Number(p) * scale)))));
+const fromWire = (scale: number, value: string) => (scale === 1 ? value : mapParts(value, (p) => String(Number(p) / scale)));
 
 const complete = (r: Rule) => (r.op === 'between' ? r.value.split(',').filter(Boolean).length === 2 : r.value.trim() !== '');
 const keyOf = (r: Rule) => (r.op === 'eq' ? r.field : `${r.field}[${r.op}]`);
 
 /** Rules as list-endpoint query parameters: `name=value` or `name[op]=value`. Unfinished rules are left out. */
-export function ruleParams(rules: Rule[]): Record<string, string> {
-    return Object.fromEntries(rules.filter(complete).map((r) => [keyOf(r), toWire(r.field, r.value)]));
+export function ruleParams(rules: Rule[], fields: FilterField[]): Record<string, string> {
+    return Object.fromEntries(rules.filter(complete).map((r) => [keyOf(r), toWire(scaleOf(fields, r.field), r.value)]));
 }
 
 /** The reverse of ruleParams for the keys a view stores that are not search or fixed list filters. */
-export function paramRules(params: Record<string, string | number>, skip: string[]): Rule[] {
+export function paramRules(params: Record<string, string | number>, skip: string[], fields: FilterField[]): Rule[] {
     return Object.entries(params)
         .filter(([key]) => !skip.includes(key))
         .map(([key, value]) => {
             const [, field, op] = /^([^[]+)(?:\[(\w+)\])?$/.exec(key) ?? [];
-            return { id: crypto.randomUUID(), field, op: op ?? 'eq', value: fromWire(field, String(value)) };
+            return { id: crypto.randomUUID(), field, op: op ?? 'eq', value: fromWire(scaleOf(fields, field), String(value)) };
         });
 }
 
-export function useFilterFields(endpoint: string, enabled: boolean) {
+/** The filters the API offers for a list, labelled, with each custom field joined to its definition. */
+export function useFilterFields(endpoint: string, enabled: boolean): FilterField[] {
+    const { t, lang } = useI18n();
     const { data } = useApi<{ data: FieldMeta[] }>(enabled ? `${endpoint}/filters` : null);
-    return data?.data ?? [];
-}
+    const defs = useFieldDefs(enabled ? endpoint : null);
 
-export function useRuleLabels() {
-    const { t } = useI18n();
-    return {
-        field: (name: string) => t(`field.${name}` as TKey),
-        op: (op: string, kind: FieldMeta['kind']) => t((kind === 'date' || kind === 'datetime') && op !== 'eq' && op !== 'between' ? (`op.date.${op}` as TKey) : (`op.${op}` as TKey)),
-    };
-}
+    return (data?.data ?? []).map((f) => {
+        const def = defs.find((d) => d.key === f.field);
 
-export function ruleChips(rules: Rule[], fields: FieldMeta[], ui: ReturnType<typeof useI18n> & ReturnType<typeof useRuleLabels>, remove: (id: string) => void): ActiveFilter[] {
-    return rules.filter(complete).map((r) => {
-        const kind = fields.find((f) => f.field === r.field)?.kind ?? 'string';
-        const show = (v: string) => (kind === 'date' || kind === 'datetime' ? ui.date(fromISODate(v).toISOString()) : v);
-        const value = r.value.split(',').map(show).join(' – ');
-        return { key: r.id, label: `${ui.field(r.field)} ${ui.op(r.op, kind)} ${value}`, onRemove: () => remove(r.id) };
+        return { ...f, def, label: def ? defLabel(def, lang) : t(`field.${f.field}` as TKey) };
     });
 }
 
-function ValueInput({ rule, kind, label, onChange }: { rule: Rule; kind: FieldMeta['kind']; label: string; onChange: (v: string) => void }) {
+export function useOperatorLabel() {
     const { t } = useI18n();
+
+    return (op: string, kind: FieldMeta['kind']) => t((kind === 'date' || kind === 'datetime') && op !== 'eq' && op !== 'between' ? (`op.date.${op}` as TKey) : (`op.${op}` as TKey));
+}
+
+/** What a rule's value reads as in a chip: a date in the user's format, a choice by its label. */
+function shown(field: FilterField | undefined, value: string, ui: ReturnType<typeof useI18n>) {
+    if (field?.kind === 'date' || field?.kind === 'datetime') return ui.date(fromISODate(value).toISOString());
+    if (field?.def?.type === 'select' || field?.def?.type === 'multi_select') return optionLabel(field.def, value, ui.lang);
+    if (field?.kind === 'boolean') return ui.t(value === 'true' ? 'custom.yes' : 'custom.no');
+
+    return value;
+}
+
+export function ruleChips(rules: Rule[], fields: FilterField[], ui: ReturnType<typeof useI18n>, op: ReturnType<typeof useOperatorLabel>, remove: (id: string) => void): ActiveFilter[] {
+    return rules.filter(complete).map((r) => {
+        const field = fields.find((f) => f.field === r.field);
+        const value = r.value.split(',').map((v) => shown(field, v, ui)).join(' – ');
+
+        return { key: r.id, label: `${field?.label ?? r.field} ${op(r.op, field?.kind ?? 'string')} ${value}`, onRemove: () => remove(r.id) };
+    });
+}
+
+/** Fields whose value is one of a fixed set: a custom select, a yes/no, or a person. Null when the value is free text or a number. */
+function choicesOf(field: FilterField, op: string, ui: ReturnType<typeof useI18n>): Array<{ value: string; label: string }> | 'user' | null {
+    const single = op === 'eq' || (field.kind === 'multi_select' && op === 'contains');
+    if (!single) return null;
+    if (field.kind === 'boolean') return [{ value: 'true', label: ui.t('custom.yes') }, { value: 'false', label: ui.t('custom.no') }];
+    if (field.def?.type === 'user') return 'user';
+
+    return field.def?.options ? field.def.options.map((o) => ({ value: o.value, label: ui.lang === 'ar' ? o.label_ar : o.label_en })) : null;
+}
+
+function ValueInput({ rule, field, label, onChange }: { rule: Rule; field: FilterField; label: string; onChange: (v: string) => void }) {
+    const ui = useI18n();
+    const { t } = ui;
+    const { kind } = field;
+    const choices = choicesOf(field, rule.op, ui);
+    if (choices === 'user') return <div className="min-w-0 flex-1"><UserSelect label={label} className="!h-9 w-full" value={rule.value || null} onChange={onChange} empty="—" /></div>;
+    if (choices) return <div className="min-w-0 flex-1"><SelectInput aria-label={label} className="!h-9" value={rule.value} onChange={(e) => onChange(e.target.value)} options={[{ value: '', label: '—' }, ...choices]} /></div>;
     if (kind === 'date' || kind === 'datetime') {
         const picker = (value: string, set: (v: string) => void, name: string) => (
             <DatePicker compact label={`${label}: ${name}`} placeholder={name} value={value ? fromISODate(value) : null} onChange={(d) => set(d ? toISODate(d) : '')} />
@@ -93,9 +128,9 @@ function ValueInput({ rule, kind, label, onChange }: { rule: Rule; kind: FieldMe
 }
 
 /** Operator filters built from the fields and operators the API reports for a list. */
-export function FilterBuilder({ fields, rules, onChange }: { fields: FieldMeta[]; rules: Rule[]; onChange: (r: Rule[]) => void }) {
+export function FilterBuilder({ fields, rules, onChange }: { fields: FilterField[]; rules: Rule[]; onChange: (r: Rule[]) => void }) {
     const { t } = useI18n();
-    const labels = useRuleLabels();
+    const opLabel = useOperatorLabel();
     const [open, setOpen] = useState(false);
     const box = useRef<HTMLDivElement>(null);
     useDismiss(box, open, () => setOpen(false));
@@ -140,17 +175,17 @@ export function FilterBuilder({ fields, rules, onChange }: { fields: FieldMeta[]
                                                     const next = meta(e.target.value)!;
                                                     patch(r.id, { field: next.field, op: next.operators[1] ?? 'eq', value: '' });
                                                 }}
-                                                options={fields.map((f) => ({ value: f.field, label: labels.field(f.field) }))}
+                                                options={fields.map((f) => ({ value: f.field, label: f.label }))}
                                             />
                                         </div>
                                         <div className="w-[calc(50%-1.5rem)] sm:w-36">
-                                            <SelectInput aria-label={t('filters.operator')} className="!h-9" value={r.op} onChange={(e) => patch(r.id, { op: e.target.value, value: '' })} options={m.operators.map((op) => ({ value: op, label: labels.op(op, m.kind) }))} />
+                                            <SelectInput aria-label={t('filters.operator')} className="!h-9" value={r.op} onChange={(e) => patch(r.id, { op: e.target.value, value: '' })} options={m.operators.map((op) => ({ value: op, label: opLabel(op, m.kind) }))} />
                                         </div>
                                         <button aria-label={t('common.delete')} onClick={() => onChange(rules.filter((x) => x.id !== r.id))} className="focus-ring grid size-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-clay/10 hover:text-clay">
                                             <X size={15} />
                                         </button>
                                         <div className="flex w-full min-w-0 sm:w-auto sm:flex-1">
-                                            <ValueInput rule={r} kind={m.kind} label={t('filters.value')} onChange={(value) => patch(r.id, { value })} />
+                                            <ValueInput rule={r} field={m} label={t('filters.value')} onChange={(value) => patch(r.id, { value })} />
                                         </div>
                                     </li>
                                 );
@@ -177,7 +212,7 @@ export function FilterBuilder({ fields, rules, onChange }: { fields: FieldMeta[]
 /** Operator rules, saved views and the chips for one list. `fixed` names the parameters the page filters on itself. */
 export function useListFilters(key: string, endpoint: string, fixed: string[], enabled: boolean) {
     const ui = useI18n();
-    const labels = useRuleLabels();
+    const opLabel = useOperatorLabel();
     const [rules, setRules] = useState<Rule[]>([]);
     const views = useSavedViews(key, enabled);
     const available = useFilterFields(endpoint, enabled);
@@ -189,8 +224,8 @@ export function useListFilters(key: string, endpoint: string, fixed: string[], e
         views,
         fields,
         fixed,
-        params: ruleParams(rules),
-        chips: ruleChips(rules, fields, { ...ui, ...labels }, (id) => setRules((r) => r.filter((x) => x.id !== id))),
+        params: ruleParams(rules, fields),
+        chips: ruleChips(rules, fields, ui, opLabel, (id) => setRules((r) => r.filter((x) => x.id !== id))),
     };
 }
 
@@ -202,7 +237,7 @@ export function FilterTools({ lf, q, fixedValues, onApply, onChange }: { lf: Ret
                 store={lf.views}
                 current={{ q, filters: { ...fixedValues, ...lf.params } }}
                 onApply={(v) => {
-                    lf.setRules(paramRules(v.filters, lf.fixed));
+                    lf.setRules(paramRules(v.filters, lf.fixed, lf.fields));
                     onApply({ q: v.q, filters: Object.fromEntries(Object.entries(v.filters).filter(([k]) => lf.fixed.includes(k))) });
                 }}
             />

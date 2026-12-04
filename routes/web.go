@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/custom"
 	"app/handlers/activities"
 	"app/handlers/activitycompletions"
 	"app/handlers/companies"
@@ -15,6 +16,7 @@ import (
 	"app/handlers/csvex"
 	"app/handlers/deals"
 	"app/handlers/dealstages"
+	"app/handlers/fields"
 	"app/handlers/invoices"
 	"app/handlers/pages"
 	"app/handlers/pipeline"
@@ -49,6 +51,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/activities", pages.Activities)
 		route.Get("/tasks", pages.Tasks)
 		route.Get("/reports", pages.Reports)
+		route.Middleware(middleware.CanAdmin{}).Get("/settings/fields", pages.FieldSettings)
 		route.Get("/ui", pages.Gallery)
 		route.Get("/products", pages.Products)
 		route.Get("/products/{product}", pages.Product)
@@ -70,6 +73,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 func data(crm *routing.Router) {
 	write := crm.Middleware(middleware.CanWrite{})
 	remove := crm.Middleware(middleware.CanDelete{})
+	admin := crm.Middleware(middleware.CanAdmin{})
 
 	crm.Get("/summary", summary.Show)
 	crm.Get("/pipeline", pipeline.Show)
@@ -87,6 +91,21 @@ func data(crm *routing.Router) {
 	crm.Get("/quotes/filters", quotes.Filters)
 	crm.Get("/invoices/filters", invoices.Filters)
 	crm.Get("/activities/filters", activities.Filters)
+	// A module's active custom fields are read by every role; only admins
+	// manage the definitions.
+	crm.Get("/contacts/fields", fields.Active(custom.Contacts))
+	crm.Get("/companies/fields", fields.Active(custom.Companies))
+	crm.Get("/deals/fields", fields.Active(custom.Deals))
+	crm.Get("/products/fields", fields.Active(custom.Products))
+	crm.Get("/quotes/fields", fields.Active(custom.Quotes))
+	crm.Get("/invoices/fields", fields.Active(custom.Invoices))
+	crm.Get("/activities/fields", fields.Active(custom.Activities))
+	admin.Get("/field-definitions", fields.Index)
+	admin.Post("/field-definitions", fields.Store)
+	admin.Put("/field-definitions/reorder", fields.Reorder)
+	admin.Get("/field-definitions/{definition}", fields.Show)
+	admin.Put("/field-definitions/{definition}", fields.Update)
+	admin.Delete("/field-definitions/{definition}", fields.Destroy)
 	crm.Get("/contacts/export", csvex.ExportContacts)
 	crm.Get("/companies/export", csvex.ExportCompanies)
 	write.Post("/contacts/import", csvex.ImportContacts)

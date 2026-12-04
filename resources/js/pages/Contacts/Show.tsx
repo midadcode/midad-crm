@@ -3,7 +3,7 @@ import { Mail, Phone } from 'lucide-react';
 import { useState } from 'react';
 import { Drawer } from '@/components/Drawer';
 import { ActivityForm, ContactForm } from '@/components/forms';
-import { KeyFields, RelatedTabs } from '@/components/kit';
+import { CustomDetails, KeyFields, RelatedTabs } from '@/components/kit';
 import { ActivityList, BackLink, DealRows, RecordActions, RecordSkeleton, useToggleActivity } from '@/components/RecordBits';
 import { Avatar, Badge, Card } from '@/components/ui';
 import { useApi, type Paginator } from '@/lib/api';
@@ -61,6 +61,7 @@ export default function Show({ id }: { id: number }) {
                         { label: t('common.created'), value: date(c.created_at) },
                     ]}
                 />
+                <CustomDetails endpoint="/contacts" record={c} />
                 {c.notes && <p className="mt-6 whitespace-pre-wrap border-t border-line pt-4 text-sm leading-relaxed">{c.notes}</p>}
             </Card>
 

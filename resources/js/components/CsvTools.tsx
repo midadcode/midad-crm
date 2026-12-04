@@ -5,6 +5,7 @@ import { Drawer } from '@/components/Drawer';
 import { useToast } from '@/components/Toast';
 import { Button, cx } from '@/components/ui';
 import { download, uploadCsv, type ImportReport } from '@/lib/api';
+import { useFieldDefs } from '@/components/kit/customfields';
 import { useI18n } from '@/lib/i18n';
 
 type Kind = 'contacts' | 'companies';
@@ -17,6 +18,7 @@ const columns: Record<Kind, string> = {
 export function CsvTools({ kind, onImported, canImport }: { kind: Kind; onImported: () => void; canImport: boolean }) {
     const { t, number } = useI18n();
     const toast = useToast();
+    const custom = useFieldDefs('/' + kind).map((d) => d.key);
     const input = useRef<HTMLInputElement>(null);
     const [open, setOpen] = useState(false);
     const [file, setFile] = useState<File | null>(null);
@@ -84,6 +86,7 @@ export function CsvTools({ kind, onImported, canImport }: { kind: Kind; onImport
                     <p className="rounded-lg bg-ink/[0.04] px-3 py-2 text-xs text-muted" dir="ltr">
                         {columns[kind]}
                     </p>
+                    {custom.length > 0 && <p className="text-xs text-muted">{t('custom.csvColumns').replace('{list}', custom.join(', '))}</p>}
                     <div
                         onDragOver={(e) => {
                             e.preventDefault();

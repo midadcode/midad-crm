@@ -2,6 +2,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useMemo, useState, type FormEvent } from "react";
 import { Lookup } from "@/components/Lookup";
+import { useCustomForm } from "@/components/kit/customfields";
 import { useToast } from "@/components/Toast";
 import { Button, cx } from "@/components/ui";
 import { ApiError, api, useApi, type Paginator } from "@/lib/api";
@@ -44,6 +45,7 @@ export function DocumentBuilder({
 }) {
   const { t, money } = useI18n();
   const toast = useToast();
+  const custom = useCustomForm(`/${kind}`, record);
   const products = useApi<Paginator<Product>>("/products?active=true");
   const catalog = products.data?.data ?? [];
   const quote = kind === "quotes";
@@ -102,9 +104,12 @@ export function DocumentBuilder({
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    const customPayload = custom.collect();
+    if (!customPayload) return;
     setBusy(true);
     setErrors({});
     const body = {
+      ...customPayload,
       company_id: companyId,
       contact_id: contactId,
       currency,
@@ -135,6 +140,7 @@ export function DocumentBuilder({
     } catch (error) {
       if (error instanceof ApiError && error.status === 422) {
         setErrors(error.errors);
+        custom.showServerErrors(error.errors);
         if (Object.keys(error.errors).length === 0) toast(error.message, "bad");
       } else toast(t("common.error"), "bad");
     } finally {
@@ -326,8 +332,10 @@ export function DocumentBuilder({
         />
       </label>
 
+      {custom.section && <div className="grid grid-cols-2 gap-4">{custom.section}</div>}
+
       <div className="flex items-center justify-between rounded-xl bg-graphite px-4 py-3 text-cream">
-        <span className="text-sm text-faint">{t("doc.total")}</span>
+        <span className="text-sm text-night-faint">{t("doc.total")}</span>
         <motion.span
           key={total}
           initial={{ opacity: 0.4, y: -3 }}

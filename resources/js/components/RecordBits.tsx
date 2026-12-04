@@ -109,7 +109,7 @@ export function ActivityList({ items, onToggle, onLog, linked }: { items: Activi
                 </Button>
             </div>
             {items.length === 0 ? (
-                <EmptyState title={t('deals.noTimeline')} />
+                <EmptyState title={t('timeline.empty')} />
             ) : (
                 <div className="divide-y divide-line">
                     {items.map((a) => (

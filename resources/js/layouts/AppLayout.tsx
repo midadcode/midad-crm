@@ -10,6 +10,7 @@ import {
     Kanban,
     Moon,
     LayoutDashboard,
+    ListPlus,
     LogOut,
     ListTodo,
     Package,
@@ -27,9 +28,9 @@ import { Avatar, cx } from '@/components/ui';
 import { useI18n, type TKey } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
 
-type Shared = { user: { id: number; name: string; email: string } | null };
+type Shared = { user: { id: number; name: string; email: string; role: string } | null };
 
-const items: Array<{ href: string; key: TKey; icon: LucideIcon; match: (p: string) => boolean }> = [
+const items: Array<{ href: string; key: TKey; icon: LucideIcon; match: (p: string) => boolean; admin?: boolean }> = [
     { href: '/', key: 'nav.dashboard', icon: LayoutDashboard, match: (p) => p === '/' },
     { href: '/pipeline', key: 'nav.pipeline', icon: Kanban, match: (p) => p.startsWith('/pipeline') },
     { href: '/deals', key: 'nav.deals', icon: Handshake, match: (p) => p.startsWith('/deals') },
@@ -41,6 +42,7 @@ const items: Array<{ href: string; key: TKey; icon: LucideIcon; match: (p: strin
     { href: '/tasks', key: 'nav.tasks', icon: ListTodo, match: (p) => p.startsWith('/tasks') },
     { href: '/reports', key: 'nav.reports', icon: BarChart3, match: (p) => p.startsWith('/reports') },
     { href: '/activities', key: 'nav.activities', icon: CalendarCheck2, match: (p) => p.startsWith('/activities') },
+    { href: '/settings/fields', key: 'nav.fields', icon: ListPlus, match: (p) => p.startsWith('/settings/fields'), admin: true },
 ];
 
 const openPalette = () => window.dispatchEvent(new Event('open-command-palette'));
@@ -91,6 +93,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         document.querySelector('nav [data-active]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
     }, [path]);
     const user = props.user;
+    const visible = items.filter((i) => !i.admin || user?.role === 'admin');
     const { collapsed, toggle: toggleSidebar } = useCollapsed();
 
     const signOut = () => router.post('/logout');
@@ -132,7 +135,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 </button>
                 <LayoutGroup id="nav">
                     <nav className="flex flex-1 flex-col gap-1">
-                        {items.map(({ href, key, icon: Icon, match }) => {
+                        {visible.map(({ href, key, icon: Icon, match }) => {
                             const active = match(path);
                             return (
                                 <Link
@@ -226,12 +229,12 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 </div>
             </main>
 
-            <CommandPalette pages={items.map(({ href, key, icon: Icon }) => ({ href, label: t(key), icon: <Icon size={16} /> }))} />
+            <CommandPalette pages={visible.map(({ href, key, icon: Icon }) => ({ href, label: t(key), icon: <Icon size={16} /> }))} />
 
             {/* mobile bottom bar */}
             <nav className="fixed inset-x-3 bottom-3 z-40 flex items-center gap-0.5 overflow-x-auto rounded-2xl bg-graphite p-1.5 [scrollbar-width:none] shadow-[0_12px_32px_-8px_rgb(0_0_0/0.45)] md:hidden">
                 <LayoutGroup id="tabs">
-                    {items.map(({ href, key, icon: Icon, match }) => {
+                    {visible.map(({ href, key, icon: Icon, match }) => {
                         const active = match(path);
                         return (
                             <Link

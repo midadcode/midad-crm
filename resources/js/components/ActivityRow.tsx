@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { Check, FileText, Mail, Phone, Users, ListChecks, ArrowRightLeft, type LucideIcon } from 'lucide-react';
 import { motion } from 'motion/react';
+import { CustomInline } from '@/components/kit/customfields';
 import { Badge, cx } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import type { Activity } from '@/lib/types';
@@ -99,6 +100,7 @@ export function ActivityRow({
                         </Link>
                     )}
                 </div>
+                <CustomInline endpoint="/activities" record={activity} />
             </div>
         </div>
     );

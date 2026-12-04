@@ -3,7 +3,9 @@ import { ApiError, api } from '@/lib/api';
 import { useI18n, type TKey } from '@/lib/i18n';
 import { Button } from '@/components/ui';
 import { Lookup } from '@/components/Lookup';
+import { useCustomForm } from '@/components/kit/customfields';
 import { Field, FormSection, MoneyInput, SelectInput, TextArea, TextInput } from '@/components/kit/fields';
+import { toLocalInput } from '@/components/kit/shared';
 import { useToast } from '@/components/Toast';
 import { UserSelect } from '@/components/UserSelect';
 
@@ -26,15 +28,6 @@ export type FieldSpec = {
 };
 
 type Values = Record<string, string | number | null>;
-
-function toLocalInput(iso: string | null | undefined, withTime: boolean): string {
-    if (!iso) return '';
-    const d = new Date(iso);
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-
-    return withTime ? `${day}T${pad(d.getHours())}:${pad(d.getMinutes())}` : day;
-}
 
 export function EntityForm({
     endpoint,
@@ -61,6 +54,7 @@ export function EntityForm({
 }) {
     const { t } = useI18n();
     const toast = useToast();
+    const custom = useCustomForm(endpoint, record);
     const [values, setValues] = useState<Values>(() => {
         const base: Values = {};
         for (const f of fields) base[f.name] = f.type === 'lookup' ? null : '';
@@ -87,7 +81,8 @@ export function EntityForm({
         for (const f of fields) {
             if (f.required && (values[f.name] === '' || values[f.name] === null)) missing[f.name] = [t('common.required')];
         }
-        if (Object.keys(missing).length) {
+        const customPayload = custom.collect();
+        if (Object.keys(missing).length || !customPayload) {
             setErrors(missing);
             return;
         }
@@ -106,7 +101,7 @@ export function EntityForm({
         }
 
         try {
-            const payload = transformOut ? transformOut(body as Values) : body;
+            const payload = { ...(transformOut ? transformOut(body as Values) : body), ...customPayload };
             const saved = await api<{ data: Record<string, unknown> }>(
                 id ? 'PATCH' : 'POST',
                 id ? `${endpoint}/${id}` : endpoint,
@@ -115,7 +110,10 @@ export function EntityForm({
             toast(t('common.saved'));
             onDone(saved.data);
         } catch (error) {
-            if (error instanceof ApiError && error.status === 422) setErrors(error.errors);
+            if (error instanceof ApiError && error.status === 422) {
+                setErrors(error.errors);
+                custom.showServerErrors(error.errors);
+            }
             else toast(t('common.error'), 'bad');
         } finally {
             setBusy(false);
@@ -193,6 +191,7 @@ export function EntityForm({
     return (
         <form onSubmit={submit} className="grid grid-cols-2 gap-x-4 gap-y-5" noValidate>
             {rows}
+            {custom.section}
             {extra}
             <div className="col-span-2 mt-2 flex justify-end gap-2">
                 <Button type="button" variant="ghost" onClick={onCancel}>
