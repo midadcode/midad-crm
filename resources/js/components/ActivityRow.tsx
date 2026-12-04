@@ -48,7 +48,7 @@ export function ActivityRow({
                     aria-label={done ? t('activities.reopen') : t('activities.markDone')}
                     className={cx(
                         'focus-ring relative mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border-2 transition-colors',
-                        done ? 'border-moss bg-moss text-on-accent' : 'border-line-strong hover:border-ink',
+                        done ? 'border-moss bg-moss text-on-accent' : 'border-control hover:border-ink',
                     )}
                 >
                     {done && (

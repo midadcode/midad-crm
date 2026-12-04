@@ -36,7 +36,7 @@ export function SearchBox({ value, onChange, placeholder }: { value: string; onC
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
                 placeholder={placeholder}
-                className="focus-ring h-10 w-full rounded-lg border border-line-strong bg-card ps-9 pe-3 text-sm transition placeholder:text-faint hover:border-ink/40 focus:border-ink"
+                className="focus-ring h-10 w-full rounded-lg border border-control bg-card ps-9 pe-3 text-sm transition placeholder:text-faint hover:border-ink/40 focus:border-ink"
             />
         </label>
     );

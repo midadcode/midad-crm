@@ -27,11 +27,11 @@ function Kpi({
     return (
         <Reveal index={index}>
             <Card className={`relative h-full overflow-hidden p-5 ${accent ? 'border-ink bg-ink text-paper' : ''}`}>
-                <p className={`text-[13px] font-medium ${accent ? 'text-faint' : 'text-muted'}`}>{label}</p>
+                <p className={`text-[13px] font-medium ${accent ? 'text-paper/70' : 'text-muted'}`}>{label}</p>
                 <p className="mt-3 whitespace-nowrap font-display text-[30px] leading-none tracking-tight md:text-[40px] [html[lang=ar]_&]:font-sans [html[lang=ar]_&]:text-[21px] [html[lang=ar]_&]:font-semibold md:[html[lang=ar]_&]:text-[32px]">
                     {children}
                 </p>
-                {sub && <p className={`mt-3 text-xs ${accent ? 'text-faint' : 'text-muted'}`}>{sub}</p>}
+                {sub && <p className={`mt-3 text-xs ${accent ? 'text-paper/70' : 'text-muted'}`}>{sub}</p>}
                 {accent && <span className="absolute inset-x-0 bottom-0 h-1 bg-pencil" />}
             </Card>
         </Reveal>

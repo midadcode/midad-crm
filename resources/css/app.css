@@ -24,6 +24,8 @@
     --color-faint: #67625a;
     --color-line: #e3ddcf;
     --color-line-strong: #cfc8b6;
+    /* borders of inputs, selects and checkboxes: 3:1 against the surface (WCAG 1.4.11) */
+    --color-control: #8c8678;
     /* fixed pair for surfaces that stay dark or light in both themes */
     --color-cream: #f4f1ea;
     --color-night: #1c1b19;
@@ -53,6 +55,7 @@
     --color-faint: #a09a8c;
     --color-line: #2e2c26;
     --color-line-strong: #46433b;
+    --color-control: #7d786b;
     --color-on-accent: #151411;
     --color-moss: #6fa683;
     --color-clay: #e07a5f;

@@ -34,7 +34,7 @@ export function UserSelect({
                 aria-label={label}
                 className={cx(
                     'focus-ring h-11 appearance-none rounded-lg border bg-card ps-3 pe-9 text-sm transition hover:border-ink/40 focus:border-ink',
-                    invalid ? 'border-clay' : 'border-line-strong',
+                    invalid ? 'border-clay' : 'border-control',
                     className ?? 'w-full',
                 )}
             >

@@ -62,7 +62,7 @@ export function Lookup({
             <button
                 type="button"
                 onClick={() => setOpen((o) => !o)}
-                className={`focus-ring flex h-11 w-full items-center justify-between rounded-lg border bg-card px-3 text-start text-sm transition ${invalid ? 'border-clay' : 'border-line-strong hover:border-ink/40'}`}
+                className={`focus-ring flex h-11 w-full items-center justify-between rounded-lg border bg-card px-3 text-start text-sm transition ${invalid ? 'border-clay' : 'border-control hover:border-ink/40'}`}
             >
                 <span className={value === null ? 'text-faint' : ''}>{value === null ? t('common.choose') : (label ?? `#${value}`)}</span>
                 <span className="flex items-center gap-1 text-faint">

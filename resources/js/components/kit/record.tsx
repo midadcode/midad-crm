@@ -26,13 +26,13 @@ export function StageBar({ stages, current, onChange, label }: { stages: Stage[]
                             onClick={() => onChange?.(s.id)}
                             className={cx(
                                 'focus-ring relative h-9 w-full overflow-hidden rounded-lg px-3 text-[13px] font-medium transition-colors duration-200',
-                                on ? 'text-paper' : done ? 'text-ink' : 'text-muted hover:text-ink',
+                                on ? 'text-paper' : done ? 'text-night' : 'text-muted hover:text-ink',
                             )}
                         >
                             {(on || done) && (
                                 <motion.span
                                     layoutId={on ? undefined : `done-${s.id}`}
-                                    className={cx('absolute inset-0 rounded-lg', on ? 'bg-ink' : 'bg-pencil/60')}
+                                    className={cx('absolute inset-0 rounded-lg', on ? 'bg-ink' : 'bg-pencil/75')}
                                     initial={{ opacity: 0, scale: 0.9 }}
                                     animate={{ opacity: 1, scale: 1 }}
                                     transition={{ duration: 0.25, ease }}

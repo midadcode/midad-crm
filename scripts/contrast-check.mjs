@@ -34,12 +34,14 @@ const hsl = (h, sat, l) => {
 
 /** Colours painted inline by components, checked against the white text drawn on them. */
 const INLINE_FILLS = [
-    { file: 'components/ui.tsx', fg: 'white', fills: Array.from({ length: 360 }, (_, h) => hsl(h, 0.28, 0.38)), why: 'avatar hsl(hue 28% 38%), every hue' },
+    { file: 'components/ui.tsx', fg: 'white', fills: Array.from({ length: 360 }, (_, h) => hsl(h, 0.28, 0.34)), why: 'avatar hsl(hue 28% 34%), every hue' },
     { file: 'components/kit/extras.tsx', fg: 'white', fills: ['#1f2937', '#b45309', '#0f766e', '#4f46e5', '#be123c', '#4d7c0f', '#0369a1', '#9333ea'], why: 'colour picker swatches' },
 ];
 
 /** Pairs that no class string shows because the background lives on another element. */
-const EXTRA = [{ file: 'layouts/AppLayout.tsx', fg: 'night', bg: 'pencil', why: 'active nav pill' }];
+const EXTRA = [
+    { file: 'components/kit/fields.tsx', fg: 'control', bg: 'card', ui: true, why: 'input border' },
+    { file: 'components/kit/fields.tsx', fg: 'control', bg: 'paper', ui: true, why: 'input border on page' },{ file: 'layouts/AppLayout.tsx', fg: 'night', bg: 'pencil', why: 'active nav pill' }];
 
 /** Colours that are decoration or a state also shown another way. Each needs a reason. */
 const EXEMPT = [
@@ -132,7 +134,7 @@ for (const file of walk(join(root, 'resources/js'))) {
             for (const baseName of base) candidates.push({ rel, line, fg: f, base: baseName, overlay, large });
         }
     }
-    for (const e of EXTRA.filter((x) => x.file === rel)) candidates.push({ rel, line: 0, fg: { name: e.fg, a: 1 }, base: e.bg, overlay: [], large: false });
+    for (const e of EXTRA.filter((x) => x.file === rel)) candidates.push({ rel, line: 0, fg: { name: e.fg, a: 1 }, base: e.bg, overlay: [], large: !!e.ui });
 
     for (const k of candidates) {
         if (exempt(k.rel, k.fg.name)) continue;

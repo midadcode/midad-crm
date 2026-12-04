@@ -341,7 +341,7 @@ export function Checkbox({
                 aria-hidden
                 className={cx(
                     'grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-pencil-deep',
-                    checked || indeterminate ? 'border-ink bg-ink text-paper' : 'border-line-strong bg-card',
+                    checked || indeterminate ? 'border-ink bg-ink text-paper' : 'border-control bg-card',
                 )}
             >
                 {indeterminate ? <span className="h-0.5 w-2 rounded bg-paper" /> : checked && <Check size={13} strokeWidth={3} />}
@@ -375,13 +375,13 @@ export function RadioGroup<T extends string>({
                         onClick={() => onChange(o.value)}
                         className={cx(
                             'focus-ring flex items-start gap-3 rounded-xl border p-3 text-start transition-colors',
-                            on ? 'border-ink bg-card' : 'border-line hover:border-line-strong',
+                            on ? 'border-ink bg-card' : 'border-control hover:border-ink',
                         )}
                     >
                         <span
                             className={cx(
                                 'mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full border',
-                                on ? 'border-ink' : 'border-line-strong',
+                                on ? 'border-ink' : 'border-control',
                             )}
                         >
                             {on && <span className="h-2 w-2 rounded-full bg-ink" />}
