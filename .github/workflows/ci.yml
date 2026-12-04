@@ -29,6 +29,13 @@ jobs:
         run: cp .env.example .env
       - name: Vet
         run: go vet ./...
+      - name: No leftover debugging
+        run: |
+          if grep -rnE '(fmt\.Print|log\.Print|println\()' --include='*.go' . \
+            | grep -vE '(_test\.go:|^./tests/)'; then
+            echo "Remove the debug print above, or use the app's logger."
+            exit 1
+          fi
       - name: Test
         run: go test -race ./...
       - name: Build

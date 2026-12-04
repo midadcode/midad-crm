@@ -23,4 +23,5 @@ var All = []db.Migration{
 	{Name: "2026_12_04_010000_create_saved_views_table", Run: createSavedViewsTable},
 	{Name: "2026_12_04_020000_create_field_definitions_table", Run: createFieldDefinitionsTable},
 	{Name: "2026_12_04_020100_create_custom_field_values_table", Run: createCustomFieldValuesTable},
+	{Name: "2026_12_04_030000_add_indexes_to_foreign_keys", Run: addIndexesToForeignKeys},
 }
