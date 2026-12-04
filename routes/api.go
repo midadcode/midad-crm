@@ -42,6 +42,9 @@ func API(route *routing.Router, cfg *config.Config) {
 	read.Get("/tasks", tasks.Index)
 	read.Get("/contacts/export", csvex.ExportContacts)
 	read.Get("/companies/export", csvex.ExportCompanies)
+	read.Get("/contacts/filters", contacts.Filters)
+	read.Get("/companies/filters", companies.Filters)
+	read.Get("/deals/filters", deals.Filters)
 	write.Post("/contacts/import", csvex.ImportContacts)
 	write.Post("/companies/import", csvex.ImportCompanies)
 

@@ -1,20 +1,42 @@
 package contacts
 
 import (
+	"errors"
+
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/filters"
 	"app/models"
 )
 
-type Filters struct {
-	Q         string `json:"q"`
-	Status    string `json:"status"`
-	CompanyID int64  `json:"company_id"`
-	OwnerID   int64  `json:"owner_id"`
+// filterSpec is the contact list's filterable fields, served to the filter
+// builder at /contacts/filters and applied by Index.
+var filterSpec = filters.Spec{
+	"first_name":  {Column: "first_name", Kind: filters.String},
+	"last_name":   {Column: "last_name", Kind: filters.String},
+	"email":       {Column: "email", Kind: filters.String},
+	"phone":       {Column: "phone", Kind: filters.String},
+	"job_title":   {Column: "job_title", Kind: filters.String},
+	"lead_source": {Column: "lead_source", Kind: filters.String},
+	"status":      {Column: "status", Kind: filters.String},
+	"company_id":  {Column: "company_id", Kind: filters.Integer},
+	"owner_id":    {Column: "owner_id", Kind: filters.Integer},
+	"created_at":  {Column: "created_at", Kind: filters.DateTime},
+	"updated_at":  {Column: "updated_at", Kind: filters.DateTime},
+}
+
+// Filters lists the filterable fields and operators for the UI's filter
+// builder.
+func Filters(r *web.Request) *web.Response {
+	return web.JSON(map[string]any{"data": filters.Meta(filterSpec)})
+}
+
+type listQuery struct {
+	Q string `json:"q"`
 }
 
 type StoreContact struct {
@@ -74,27 +96,27 @@ func (f *UpdateContact) Rules() validation.Rules {
 }
 
 func Index(r *web.Request) *web.Response {
-	filters, err := r.Query[Filters]()
+	input, err := r.Query[listQuery]()
 	if err != nil {
+		return web.Fail(err)
+	}
+	clauses, err := filters.Parse(r.URL.Query(), filterSpec)
+	if err != nil {
+		var invalid *filters.Error
+		if errors.As(err, &invalid) {
+			return web.Invalid(invalid.Field, invalid.Message)
+		}
 		return web.Fail(err)
 	}
 
 	query := model.Query[models.Contact]().With("company").OrderBy("last_name").OrderBy("first_name").OrderBy("id")
-	if filters.Q != "" {
-		like := "%" + filters.Q + "%"
+	if input.Q != "" {
+		like := "%" + input.Q + "%"
 		query = query.WhereGroup(func(q *model.Builder[models.Contact]) *model.Builder[models.Contact] {
 			return q.WhereLike("first_name", like, false).OrWhereLike("last_name", like, false).OrWhereLike("email", like, false)
 		})
 	}
-	if filters.Status != "" {
-		query = query.WhereEq("status", filters.Status)
-	}
-	if filters.CompanyID != 0 {
-		query = query.WhereEq("company_id", filters.CompanyID)
-	}
-	if filters.OwnerID != 0 {
-		query = query.WhereEq("owner_id", filters.OwnerID)
-	}
+	query = filters.Apply(query, clauses)
 
 	page, err := query.Paginate(r, r.Page(25))
 	if err != nil {

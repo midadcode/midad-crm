@@ -1,18 +1,40 @@
 package companies
 
 import (
+	"errors"
+
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/filters"
 	"app/models"
 )
 
-type Filters struct {
-	Q       string `json:"q"`
-	OwnerID int64  `json:"owner_id"`
+// filterSpec is the company list's filterable fields, served to the filter
+// builder at /companies/filters and applied by Index.
+var filterSpec = filters.Spec{
+	"name":       {Column: "name", Kind: filters.String},
+	"domain":     {Column: "domain", Kind: filters.String},
+	"industry":   {Column: "industry", Kind: filters.String},
+	"city":       {Column: "city", Kind: filters.String},
+	"country":    {Column: "country", Kind: filters.String},
+	"employees":  {Column: "employees", Kind: filters.Integer},
+	"owner_id":   {Column: "owner_id", Kind: filters.Integer},
+	"created_at": {Column: "created_at", Kind: filters.DateTime},
+	"updated_at": {Column: "updated_at", Kind: filters.DateTime},
+}
+
+// Filters lists the filterable fields and operators for the UI's filter
+// builder.
+func Filters(r *web.Request) *web.Response {
+	return web.JSON(map[string]any{"data": filters.Meta(filterSpec)})
+}
+
+type listQuery struct {
+	Q string `json:"q"`
 }
 
 type StoreCompany struct {
@@ -68,18 +90,24 @@ func (f *UpdateCompany) Rules() validation.Rules {
 }
 
 func Index(r *web.Request) *web.Response {
-	filters, err := r.Query[Filters]()
+	input, err := r.Query[listQuery]()
 	if err != nil {
+		return web.Fail(err)
+	}
+	clauses, err := filters.Parse(r.URL.Query(), filterSpec)
+	if err != nil {
+		var invalid *filters.Error
+		if errors.As(err, &invalid) {
+			return web.Invalid(invalid.Field, invalid.Message)
+		}
 		return web.Fail(err)
 	}
 
 	query := model.Query[models.Company]().OrderBy("name").OrderBy("id")
-	if filters.Q != "" {
-		query = query.WhereLike("name", "%"+filters.Q+"%", false)
+	if input.Q != "" {
+		query = query.WhereLike("name", "%"+input.Q+"%", false)
 	}
-	if filters.OwnerID != 0 {
-		query = query.WhereEq("owner_id", filters.OwnerID)
-	}
+	query = filters.Apply(query, clauses)
 
 	page, err := query.Paginate(r, r.Page(25))
 	if err != nil {
