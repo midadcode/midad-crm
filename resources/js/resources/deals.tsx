@@ -5,6 +5,7 @@ import type { Deal } from '@/lib/types';
 
 export const deals = defineResource<Deal>({
     key: 'deals',
+    filterable: true,
     endpoint: '/deals',
     title: 'deals.title',
     subtitle: 'deals.subtitle',

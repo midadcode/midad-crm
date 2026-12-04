@@ -25,6 +25,7 @@ import (
 	"app/handlers/summary"
 	"app/handlers/tasks"
 	"app/handlers/users"
+	"app/handlers/views"
 	"app/middleware"
 )
 
@@ -76,6 +77,12 @@ func data(crm *routing.Router) {
 	crm.Get("/users", users.Index)
 	crm.Get("/tasks", tasks.Index)
 
+	// Saved views are personal settings, so every role manages its own.
+	crm.Resource("views", routing.Resource{Index: views.Index, Show: views.Show, Store: views.Store, Update: views.Update, Destroy: views.Destroy})
+
+	crm.Get("/contacts/filters", contacts.Filters)
+	crm.Get("/companies/filters", companies.Filters)
+	crm.Get("/deals/filters", deals.Filters)
 	crm.Get("/contacts/export", csvex.ExportContacts)
 	crm.Get("/companies/export", csvex.ExportCompanies)
 	write.Post("/contacts/import", csvex.ImportContacts)
