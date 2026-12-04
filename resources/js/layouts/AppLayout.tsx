@@ -45,18 +45,16 @@ const items: Array<{ href: string; key: TKey; icon: LucideIcon; match: (p: strin
 
 const openPalette = () => window.dispatchEvent(new Event('open-command-palette'));
 
-function LanguageToggle({ className }: { className?: string }) {
+function LanguageToggle({ className, compact }: { className?: string; compact?: boolean }) {
     const { lang, setLang, t } = useI18n();
 
     return (
         <button
             onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}
-            className={cx(
-                'focus-ring h-9 rounded-lg px-3 text-[13px] font-medium transition hover:bg-white/10',
-                className,
-            )}
+            aria-label={t('nav.language')}
+            className={cx('focus-ring h-9 rounded-lg text-[13px] font-medium transition hover:bg-white/10', compact ? 'size-9' : 'px-3', className)}
         >
-            {t('nav.language')}
+            {compact ? (lang === 'ar' ? 'EN' : 'ع') : t('nav.language')}
         </button>
     );
 }
@@ -102,8 +100,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         <NotificationsProvider>
         <div className="paper-grid min-h-screen">
             {/* desktop sidebar */}
-            <aside className={cx('fixed inset-y-0 start-0 z-40 hidden flex-col bg-graphite py-6 text-cream transition-[width] duration-300 ease-out md:flex', collapsed ? 'w-[76px] px-3' : 'w-[248px] px-4')}>
-                <div className={cx('mb-9 flex items-center', collapsed ? 'flex-col gap-4' : 'justify-between ps-2')}>
+            <aside className={cx('fixed inset-y-0 start-0 z-40 hidden flex-col overflow-y-auto bg-graphite py-6 text-cream transition-[width] duration-300 ease-out md:flex', collapsed ? 'w-[76px] px-3' : 'w-[248px] px-4')}>
+                <div className={cx('flex items-center', collapsed ? 'mb-5 flex-col gap-3' : 'mb-9 justify-between ps-2')}>
                     <Link href="/" className="focus-ring rounded-lg" aria-label="مداد">
                         {collapsed ? <PencilMark size={32} /> : <Wordmark light />}
                     </Link>
@@ -144,8 +142,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                     title={collapsed ? t(key) : undefined}
                                     aria-label={t(key)}
                                     className={cx(
-                                        'focus-ring relative flex h-11 items-center rounded-xl text-[14px] font-medium transition-colors',
-                                        collapsed ? 'justify-center' : 'gap-3 px-3.5',
+                                        'focus-ring relative flex items-center rounded-xl text-[14px] font-medium transition-colors',
+                                        collapsed ? 'h-10 justify-center' : 'h-11 gap-3 px-3.5',
                                         active ? 'text-night' : 'text-faint hover:bg-white/[0.06] hover:text-cream',
                                     )}
                                 >
@@ -163,7 +161,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                         })}
                     </nav>
                 </LayoutGroup>
-                <div className="mt-6 border-t border-white/10 pt-4">
+                <div className="mt-4 border-t border-white/10 pt-3">
                     {user && (
                         <div className={cx('mb-3 flex items-center gap-3', collapsed ? 'justify-center' : 'px-1')} title={collapsed ? user.name : undefined}>
                             <Avatar name={user.name} size={36} />
@@ -188,7 +186,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                         </button>
                         <div className={cx('flex items-center', collapsed && 'flex-col')}>
                             <ThemeToggle className="text-faint hover:text-cream" />
-                            {!collapsed && <LanguageToggle className="text-faint hover:text-cream" />}
+                            <LanguageToggle compact={collapsed} className="text-faint hover:text-cream" />
                         </div>
                     </div>
                 </div>

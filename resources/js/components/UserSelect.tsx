@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import { useApi } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { cx } from '@/components/ui';
@@ -26,23 +27,26 @@ export function UserSelect({
     const users = useUsers();
 
     return (
-        <select
-            value={value === null ? '' : String(value)}
-            onChange={(e) => onChange(e.target.value)}
-            aria-label={label}
-            className={cx(
-                'focus-ring h-11 rounded-lg border bg-card px-3 text-sm transition hover:border-ink/40 focus:border-ink',
-                invalid ? 'border-clay' : 'border-line-strong',
-                className ?? 'w-full',
-            )}
-        >
-            <option value="">{empty}</option>
-            {users.map((u) => (
-                <option key={u.id} value={u.id}>
-                    {u.name}
-                </option>
-            ))}
-        </select>
+        <div className="relative">
+            <select
+                value={value === null ? '' : String(value)}
+                onChange={(e) => onChange(e.target.value)}
+                aria-label={label}
+                className={cx(
+                    'focus-ring h-11 appearance-none rounded-lg border bg-card ps-3 pe-9 text-sm transition hover:border-ink/40 focus:border-ink',
+                    invalid ? 'border-clay' : 'border-line-strong',
+                    className ?? 'w-full',
+                )}
+            >
+                <option value="">{empty}</option>
+                {users.map((u) => (
+                    <option key={u.id} value={u.id}>
+                        {u.name}
+                    </option>
+                ))}
+            </select>
+            <ChevronDown size={16} className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-muted" />
+        </div>
     );
 }
 

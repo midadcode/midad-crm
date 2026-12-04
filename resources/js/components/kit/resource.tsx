@@ -134,7 +134,7 @@ export function ResourceList<T extends { id: number }>({ config, embedded }: { c
         if (f.kind === 'select') active.push({ key: f.param, label: `${t(f.label)}: ${t(f.options.find((o) => o.value === v)?.label ?? f.label)}`, onRemove: () => setFilter(f.param, '') });
     }
 
-    active.push(...ruleChips(rules, builderFields, ruleLabels, (id) => setRules((r) => r.filter((x) => x.id !== id))));
+    active.push(...ruleChips(rules, builderFields, { ...ui, ...ruleLabels }, (id) => setRules((r) => r.filter((x) => x.id !== id))));
 
     const remove = async () => {
         if (!removing) return;
