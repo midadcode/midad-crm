@@ -16,6 +16,7 @@ func Deals(r *web.Request) *web.Response     { return inertia.Render("Deals/Inde
 func Contacts(r *web.Request) *web.Response  { return inertia.Render("Contacts/Index") }
 func Companies(r *web.Request) *web.Response { return inertia.Render("Companies/Index") }
 func Tasks(r *web.Request) *web.Response     { return inertia.Render("Tasks") }
+func Reports(r *web.Request) *web.Response   { return inertia.Render("Reports") }
 func Activities(r *web.Request) *web.Response {
 	return inertia.Render("Activities/Index")
 }

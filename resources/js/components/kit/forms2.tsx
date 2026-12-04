@@ -185,11 +185,11 @@ export function PhoneInput({ id, value, onChange, label, placeholder }: { id?: s
 export type DateRange = { from: Date | null; to: Date | null };
 
 export function DateRangePicker({ id, value, onChange, placeholder, label }: { id?: string; value: DateRange; onChange: (r: DateRange) => void; placeholder: string; label: string }) {
-    const { lang } = useI18n();
+    const { date } = useI18n();
     const [open, setOpen] = useState(false);
     const root = useRef<HTMLDivElement>(null);
     useDismiss(root, open, () => setOpen(false));
-    const fmt = (d: Date) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium' }).format(d);
+    const fmt = (d: Date) => date(d.toISOString());
     const text = value.from ? `${fmt(value.from)}${value.to ? ` - ${fmt(value.to)}` : ''}` : placeholder;
     const pick = (d: Date) => {
         if (!value.from || value.to) onChange({ from: d, to: null });
