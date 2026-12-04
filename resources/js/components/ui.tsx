@@ -91,7 +91,7 @@ const toneStyles: Record<string, string> = {
     ochre: 'bg-ochre/14 text-ochre',
     clay: 'bg-clay/12 text-clay',
     moss: 'bg-moss/14 text-moss',
-    pencil: 'bg-pencil/25 text-[#7a5a00]',
+    pencil: 'bg-pencil/25 text-ochre',
 };
 
 export function Badge({ tone = 'neutral', children, dot, outline }: { tone?: keyof typeof toneStyles; children: ReactNode; dot?: boolean; outline?: boolean }) {
