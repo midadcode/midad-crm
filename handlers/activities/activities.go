@@ -21,7 +21,7 @@ import (
 // module-specific parameter (completed_at IS NULL). Custom fields join the
 // spec at request time.
 var FilterSpec = filters.Spec{
-	"kind":           {Column: "kind", Kind: filters.String},
+	"kind":           {Column: "kind", Kind: filters.String, Allowed: models.ActivityKinds},
 	"subject":        {Column: "subject", Kind: filters.String},
 	"contact_id":     {Column: "contact_id", Kind: filters.Integer},
 	"company_id":     {Column: "company_id", Kind: filters.Integer},

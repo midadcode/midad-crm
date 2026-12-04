@@ -25,7 +25,7 @@ var FilterSpec = filters.Spec{
 	"phone":       {Column: "phone", Kind: filters.String},
 	"job_title":   {Column: "job_title", Kind: filters.String},
 	"lead_source": {Column: "lead_source", Kind: filters.String},
-	"status":      {Column: "status", Kind: filters.String},
+	"status":      {Column: "status", Kind: filters.String, Allowed: models.ContactStatuses},
 	"company_id":  {Column: "company_id", Kind: filters.Integer},
 	"owner_id":    {Column: "owner_id", Kind: filters.Integer},
 	"created_at":  {Column: "created_at", Kind: filters.DateTime},

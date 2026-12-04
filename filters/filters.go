@@ -62,6 +62,10 @@ type Field struct {
 	// Scope, when set, filters on a row of another table rather than on a
 	// column of the queried model; Column then names that table's column.
 	Scope *Scope
+	// Allowed, when set, lists the only values an equality filter may carry,
+	// such as a status machine's statuses. It is ignored for operators that
+	// match part of a value, like contains.
+	Allowed []string
 }
 
 // Scope points a filter at a related table. A clause matches the models whose
@@ -204,6 +208,9 @@ func parseScalar(field Field, op, raw string) (any, error) {
 	case String:
 		if raw == "" {
 			return nil, fmt.Errorf("The %s filter must not be empty.", field.Column)
+		}
+		if op == "eq" && len(field.Allowed) > 0 && !slices.Contains(field.Allowed, raw) {
+			return nil, fmt.Errorf("The %s filter must be one of: %s.", field.Column, strings.Join(field.Allowed, ", "))
 		}
 		return raw, nil
 	case Number:

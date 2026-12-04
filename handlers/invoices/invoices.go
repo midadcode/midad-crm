@@ -3,6 +3,8 @@ package invoices
 import (
 	"context"
 	"fmt"
+	"slices"
+	"strings"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -18,11 +20,56 @@ import (
 	"app/pricing"
 )
 
+// statusMachine is the invoice status flow: every status, in order, with the
+// statuses it can move to. It is the only place invoice statuses are declared,
+// so the statuses a client may filter on and the moves the API allows cannot
+// disagree.
+var statusMachine = []struct {
+	Status string
+	Next   []string
+}{
+	{"draft", []string{"sent", "void"}},
+	{"sent", []string{"paid", "void"}},
+	{"paid", nil},
+	{"void", nil},
+}
+
+// Statuses lists every invoice status in the order the machine declares them.
+func Statuses() []string {
+	statuses := make([]string, len(statusMachine))
+	for i, node := range statusMachine {
+		statuses[i] = node.Status
+	}
+	return statuses
+}
+
+// canMove reports whether an invoice may move from one status to another.
+func canMove(from, to string) bool {
+	for _, node := range statusMachine {
+		if node.Status == from {
+			return slices.Contains(node.Next, to)
+		}
+	}
+	return false
+}
+
+// sourcesOf lists the statuses that may move to one, in machine order, for the
+// error a refused move returns.
+func sourcesOf(to string) []string {
+	var sources []string
+	for _, node := range statusMachine {
+		if slices.Contains(node.Next, to) {
+			sources = append(sources, node.Status)
+		}
+	}
+	return sources
+}
+
 // FilterSpec is the invoice list's filterable fields, served to the filter
 // builder at /invoices/filters and applied by Index.
 var FilterSpec = filters.Spec{
 	"number":      {Column: "number", Kind: filters.String},
-	"status":      {Column: "status", Kind: filters.String},
+	"status":      {Column: "status", Kind: filters.String, Allowed: Statuses()},
 	"currency":    {Column: "currency", Kind: filters.String},
 	"quote_id":    {Column: "quote_id", Kind: filters.Integer},
 	"company_id":  {Column: "company_id", Kind: filters.Integer},
@@ -279,38 +326,25 @@ func Destroy(r *web.Request) *web.Response {
 }
 
 func Send(r *web.Request) *web.Response {
-	return transition(r, "draft", "sent", nil)
+	return transition(r, "sent", nil)
 }
 
 func Pay(r *web.Request) *web.Response {
-	return transition(r, "sent", "paid", db.Values{"paid_at": date.Now(r)})
+	return transition(r, "paid", db.Values{"paid_at": date.Now(r)})
 }
 
 func Void(r *web.Request) *web.Response {
-	invoice, err := model.FromRoute[models.Invoice](r, "invoice")
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	if invoice.Status != "draft" && invoice.Status != "sent" {
-		return web.Invalid("status", "Only a draft or sent invoice can be voided.")
-	}
-
-	if err := model.Update(r, &invoice, db.Values{"status": "void"}); err != nil {
-		return web.Fail(err)
-	}
-
-	return show(r, invoice.ID, false)
+	return transition(r, "void", nil)
 }
 
-func transition(r *web.Request, from, to string, extra db.Values) *web.Response {
+func transition(r *web.Request, to string, extra db.Values) *web.Response {
 	invoice, err := model.FromRoute[models.Invoice](r, "invoice")
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	if invoice.Status != from {
-		return web.Invalid("status", fmt.Sprintf("Only a %s invoice can become %s.", from, to))
+	if !canMove(invoice.Status, to) {
+		return web.Invalid("status", fmt.Sprintf("Only a %s invoice can become %s.", strings.Join(sourcesOf(to), " or "), to))
 	}
 
 	if to == "sent" {
