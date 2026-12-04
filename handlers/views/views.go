@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
-	"strings"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -16,6 +15,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/custom"
 	"app/filters"
 	"app/handlers/activities"
 	"app/handlers/companies"
@@ -27,9 +27,10 @@ import (
 	"app/models"
 )
 
-// moduleSpecs maps each view module to its list's filter spec, so a saved
-// view is only stored when its filters would pass the list endpoint's own
-// validation.
+// moduleSpecs maps each view module to its list's built-in filter spec, so a
+// saved view is only stored when its filters would pass the list endpoint's
+// own validation. Custom fields join the spec per request, so a view can
+// filter and sort by them too.
 var moduleSpecs = map[string]filters.Spec{
 	"contacts":   contacts.FilterSpec,
 	"companies":  companies.FilterSpec,
@@ -161,7 +162,10 @@ func filterValues(payload map[string]any) (url.Values, *web.Response) {
 // the module's spec and the name's uniqueness within the user's views for
 // that module.
 func validateDefinition(r *web.Request, module, name string, payload map[string]any, sort *string, excludeID int64) *web.Response {
-	spec := moduleSpecs[module]
+	spec, _, err := custom.FilterSpec(r, module, moduleSpecs[module])
+	if err != nil {
+		return web.Fail(err)
+	}
 	if payload != nil {
 		values, fail := filterValues(payload)
 		if fail != nil {
@@ -175,7 +179,7 @@ func validateDefinition(r *web.Request, module, name string, payload map[string]
 		}
 	}
 	if sort != nil {
-		if _, ok := spec[strings.TrimPrefix(*sort, "-")]; !ok {
+		if _, _, ok := filters.SortField(spec, *sort); !ok {
 			return web.Invalid("sort", "The sort field is not filterable on this module.")
 		}
 	}

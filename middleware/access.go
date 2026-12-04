@@ -31,3 +31,16 @@ func (CanDelete) Handle(r *web.Request, next web.Next) *web.Response {
 
 	return next(r)
 }
+
+// CanAdmin limits a route to admins: only they change the workspace's
+// configuration, such as custom field definitions.
+type CanAdmin struct{}
+
+func (CanAdmin) Handle(r *web.Request, next web.Next) *web.Response {
+	user := r.User[models.User]()
+	if user == nil || user.Role != models.RoleAdmin {
+		return web.Abort(http.StatusForbidden)
+	}
+
+	return next(r)
+}

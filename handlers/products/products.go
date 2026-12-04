@@ -1,6 +1,7 @@
 package products
 
 import (
+	"context"
 	"errors"
 
 	"go.laravel.com/db"
@@ -9,12 +10,14 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/custom"
 	"app/filters"
 	"app/models"
 )
 
 // FilterSpec is the product list's filterable fields, served to the filter
-// builder at /products/filters and applied by Index.
+// builder at /products/filters and applied by Index. Custom fields join it at
+// request time.
 var FilterSpec = filters.Spec{
 	"sku":         {Column: "sku", Kind: filters.String},
 	"name":        {Column: "name", Kind: filters.String},
@@ -26,9 +29,21 @@ var FilterSpec = filters.Spec{
 }
 
 // Filters lists the filterable fields and operators for the UI's filter
-// builder.
+// builder, custom fields included.
 func Filters(r *web.Request) *web.Response {
-	return web.JSON(map[string]any{"data": filters.Meta(FilterSpec)})
+	spec, _, err := custom.FilterSpec(r, custom.Products, FilterSpec)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(map[string]any{"data": filters.Meta(spec)})
+}
+
+func setCustom(product *models.Product, values map[string]any) {
+	product.Custom = values
+}
+
+func attach(r *web.Request, defs []models.FieldDefinition, items []models.Product) error {
+	return custom.Attach(r, defs, items, func(p *models.Product) int64 { return p.ID }, setCustom)
 }
 
 type listQuery struct {
@@ -37,11 +52,12 @@ type listQuery struct {
 }
 
 type StoreProduct struct {
-	Sku         string  `json:"sku"`
-	Name        string  `json:"name"`
-	Description *string `json:"description"`
-	PriceCents  int64   `json:"price_cents"`
-	Currency    string  `json:"currency"`
+	Sku         string         `json:"sku"`
+	Name        string         `json:"name"`
+	Description *string        `json:"description"`
+	PriceCents  int64          `json:"price_cents"`
+	Currency    string         `json:"currency"`
+	Custom      map[string]any `json:"custom"`
 }
 
 func (f *StoreProduct) Rules() validation.Rules {
@@ -60,6 +76,7 @@ type UpdateProduct struct {
 	Description validation.Sometimes[*string] `json:"description"`
 	PriceCents  validation.Sometimes[int64]   `json:"price_cents"`
 	Active      validation.Sometimes[bool]    `json:"active"`
+	Custom      map[string]any                `json:"custom"`
 }
 
 func (f *UpdateProduct) Rules() validation.Rules {
@@ -76,7 +93,11 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	clauses, err := filters.Parse(r.URL.Query(), FilterSpec)
+	spec, defs, err := custom.FilterSpec(r, custom.Products, FilterSpec)
+	if err != nil {
+		return web.Fail(err)
+	}
+	clauses, err := filters.Parse(r.URL.Query(), spec)
 	if err != nil {
 		var invalid *filters.Error
 		if errors.As(err, &invalid) {
@@ -96,9 +117,21 @@ func Index(r *web.Request) *web.Response {
 		query = query.WhereEq("active", true)
 	}
 	query = filters.Apply(query, clauses)
+	if sort := r.URL.Query().Get("sort"); sort != "" {
+		var ok bool
+		query = query.Reorder()
+		if query, ok = filters.Order(query, "products", sort, spec); !ok {
+			return web.Invalid("sort", "The sort field is not filterable on this module.")
+		}
+	}
 
 	page, err := query.Paginate(r, r.Page(25))
 	if err != nil {
+		return web.Fail(err)
+	}
+
+	items := page.Items()
+	if err := attach(r, defs, items); err != nil {
 		return web.Fail(err)
 	}
 
@@ -111,6 +144,14 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	defs, err := custom.Definitions(r, custom.Products)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := custom.AttachOne(r, defs, &product, product.ID, setCustom); err != nil {
+		return web.Fail(err)
+	}
+
 	return web.JSON(map[string]any{"data": product})
 }
 
@@ -118,6 +159,15 @@ func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[StoreProduct]()
 	if err != nil {
 		return web.Fail(err)
+	}
+
+	defs, err := custom.Definitions(r, custom.Products)
+	if err != nil {
+		return web.Fail(err)
+	}
+	values, invalid := custom.Validate(r, defs, form.Custom, false)
+	if len(invalid) > 0 {
+		return web.InvalidErrors(invalid)
 	}
 
 	currency := form.Currency
@@ -129,7 +179,10 @@ func Store(r *web.Request) *web.Response {
 		Sku: form.Sku, Name: form.Name, Description: form.Description,
 		PriceCents: form.PriceCents, Currency: currency, Active: true,
 	}
-	if err := model.Create(r, &product); err != nil {
+	if err := custom.Create(r, defs, &product, func(p *models.Product) int64 { return p.ID }, values); err != nil {
+		return web.Fail(err)
+	}
+	if err := custom.AttachOne(r, defs, &product, product.ID, setCustom); err != nil {
 		return web.Fail(err)
 	}
 
@@ -147,6 +200,15 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	defs, err := custom.Definitions(r, custom.Products)
+	if err != nil {
+		return web.Fail(err)
+	}
+	values, invalid := custom.Validate(r, defs, form.Custom, true)
+	if len(invalid) > 0 {
+		return web.InvalidErrors(invalid)
+	}
+
 	if form.Sku.Present && form.Sku.Value != product.Sku {
 		taken, err := model.Query[models.Product]().WhereEq("sku", form.Sku.Value).WhereNe("id", product.ID).Exists(r)
 		if err != nil {
@@ -157,11 +219,16 @@ func Update(r *web.Request) *web.Response {
 		}
 	}
 
-	err = model.Update(r, &product, db.Values{
-		"sku": form.Sku, "name": form.Name, "description": form.Description,
-		"price_cents": form.PriceCents, "active": form.Active,
+	err = custom.Update(r, defs, product.ID, values, func(ctx context.Context) error {
+		return model.Update(ctx, &product, db.Values{
+			"sku": form.Sku, "name": form.Name, "description": form.Description,
+			"price_cents": form.PriceCents, "active": form.Active,
+		})
 	})
 	if err != nil {
+		return web.Fail(err)
+	}
+	if err := custom.AttachOne(r, defs, &product, product.ID, setCustom); err != nil {
 		return web.Fail(err)
 	}
 
@@ -174,7 +241,13 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := model.Delete(r, &product); err != nil {
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := model.Delete(ctx, &product); err != nil {
+			return err
+		}
+		return custom.Delete(ctx, custom.Products, product.ID)
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 

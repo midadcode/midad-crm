@@ -9,9 +9,11 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"app/actions"
+	"app/custom"
 	"app/database/factories"
 	"app/models"
 )
@@ -195,8 +197,88 @@ func seedDemoData(ctx context.Context, stages map[string]models.PipelineStage, a
 		return err
 	}
 
-	return model.Create(ctx, &models.QuoteItem{
+	if err := model.Create(ctx, &models.QuoteItem{
 		QuoteID: quote.ID, ProductID: &tracking.ID, Description: tracking.Name,
 		Quantity: 2, UnitPriceCents: tracking.PriceCents,
+	}); err != nil {
+		return err
+	}
+
+	if os.Getenv("CRM_SEED_CUSTOM_FIELDS") == "1" {
+		return seedCustomFields(ctx, sara, omar, rollout)
+	}
+
+	return nil
+}
+
+// seedCustomFields adds example custom fields and values, so the UI can be
+// built against definitions and records that look like a customer's own
+// configuration. It is opt-in through CRM_SEED_CUSTOM_FIELDS=1.
+func seedCustomFields(ctx context.Context, sara, omar models.Contact, rollout models.Deal) error {
+	choices := func(values ...models.FieldOption) *db.JSON[[]models.FieldOption] {
+		options := db.NewJSON(values)
+		return &options
+	}
+	defaultValue := func(value any) *db.JSON[any] {
+		fallback := db.NewJSON(value)
+		return &fallback
+	}
+
+	definitions := []models.FieldDefinition{
+		{
+			Module: custom.Contacts, Key: "preferred_language", LabelEn: "Preferred language", LabelAr: "اللغة المفضلة",
+			Type: models.FieldSelect, Position: 1, Active: true,
+			ShowInList: true, ShowInDetail: true, ShowInFilter: true,
+			Options: choices(
+				models.FieldOption{Value: "ar", LabelEn: "Arabic", LabelAr: "العربية"},
+				models.FieldOption{Value: "en", LabelEn: "English", LabelAr: "الإنجليزية"},
+			),
+			DefaultValue: defaultValue("ar"),
+		},
+		{
+			Module: custom.Contacts, Key: "linkedin_url", LabelEn: "LinkedIn profile", LabelAr: "ملف لينكد إن",
+			Type: models.FieldURL, Position: 2, Active: true,
+			ShowInList: false, ShowInDetail: true, ShowInFilter: true,
+		},
+		{
+			Module: custom.Deals, Key: "budget_approved", LabelEn: "Budget approved", LabelAr: "تم اعتماد الميزانية",
+			Type: models.FieldBoolean, Position: 1, Active: true,
+			ShowInList: true, ShowInDetail: true, ShowInFilter: true,
+		},
+		{
+			Module: custom.Deals, Key: "procurement_stage", LabelEn: "Procurement stage", LabelAr: "مرحلة الشراء",
+			Type: models.FieldSelect, Position: 2, Active: true,
+			ShowInList: true, ShowInDetail: true, ShowInFilter: true,
+			Options: choices(
+				models.FieldOption{Value: "legal", LabelEn: "Legal review", LabelAr: "مراجعة قانونية"},
+				models.FieldOption{Value: "finance", LabelEn: "Finance approval", LabelAr: "اعتماد مالي"},
+				models.FieldOption{Value: "signed", LabelEn: "Signed", LabelAr: "تم التوقيع"},
+			),
+		},
+	}
+	for i := range definitions {
+		if err := model.Create(ctx, &definitions[i]); err != nil {
+			return err
+		}
+	}
+
+	contactFields := definitions[:2]
+	dealFields := definitions[2:]
+
+	if err := custom.Save(ctx, contactFields, sara.ID, map[string]any{
+		"preferred_language": "en",
+		"linkedin_url":       "https://www.linkedin.com/in/sara-hassan",
+	}); err != nil {
+		return err
+	}
+	if err := custom.Save(ctx, contactFields, omar.ID, map[string]any{
+		"preferred_language": "ar",
+	}); err != nil {
+		return err
+	}
+
+	return custom.Save(ctx, dealFields, rollout.ID, map[string]any{
+		"budget_approved":   true,
+		"procurement_stage": "finance",
 	})
 }

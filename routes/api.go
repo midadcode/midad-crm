@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/custom"
 	"app/handlers/activities"
 	"app/handlers/activitycompletions"
 	"app/handlers/apitokens"
@@ -15,6 +16,7 @@ import (
 	"app/handlers/csvex"
 	"app/handlers/deals"
 	"app/handlers/dealstages"
+	"app/handlers/fields"
 	"app/handlers/invoices"
 	"app/handlers/me"
 	"app/handlers/pipeline"
@@ -34,6 +36,7 @@ func API(route *routing.Router, cfg *config.Config) {
 	read := route.Middleware(auth.Via(apitokens.User))
 	write := read.Middleware(access.CanWrite{})
 	remove := read.Middleware(access.CanDelete{})
+	admin := read.Middleware(access.CanAdmin{})
 
 	read.Get("/me", me.Show)
 	read.Get("/summary", summary.Show)
@@ -54,6 +57,24 @@ func API(route *routing.Router, cfg *config.Config) {
 	read.Get("/quotes/filters", quotes.Filters)
 	read.Get("/invoices/filters", invoices.Filters)
 	read.Get("/activities/filters", activities.Filters)
+
+	// A module's active custom fields are read by every role so the UI can
+	// render forms, columns and detail panes; only admins change them.
+	read.Get("/contacts/fields", fields.Active(custom.Contacts))
+	read.Get("/companies/fields", fields.Active(custom.Companies))
+	read.Get("/deals/fields", fields.Active(custom.Deals))
+	read.Get("/products/fields", fields.Active(custom.Products))
+	read.Get("/quotes/fields", fields.Active(custom.Quotes))
+	read.Get("/invoices/fields", fields.Active(custom.Invoices))
+	read.Get("/activities/fields", fields.Active(custom.Activities))
+
+	// Custom field definitions are workspace configuration.
+	admin.Get("/field-definitions", fields.Index)
+	admin.Post("/field-definitions", fields.Store)
+	admin.Put("/field-definitions/reorder", fields.Reorder)
+	admin.Get("/field-definitions/{definition}", fields.Show)
+	admin.Put("/field-definitions/{definition}", fields.Update)
+	admin.Delete("/field-definitions/{definition}", fields.Destroy)
 	write.Post("/contacts/import", csvex.ImportContacts)
 	write.Post("/companies/import", csvex.ImportCompanies)
 
