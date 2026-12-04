@@ -8,6 +8,7 @@ import { DatePicker, fromISODate, toISODate } from './extras';
 import { SelectInput, TextInput } from './fields';
 import { ease, useDismiss } from './shared';
 import type { ActiveFilter } from './navigation';
+import { SavedViews, useSavedViews, type ViewState } from './views';
 
 export type FieldMeta = { field: string; kind: 'string' | 'integer' | 'date' | 'datetime'; operators: string[] };
 export type Rule = { id: string; field: string; op: string; value: string };
@@ -170,5 +171,49 @@ export function FilterBuilder({ fields, rules, onChange }: { fields: FieldMeta[]
                 )}
             </AnimatePresence>
         </div>
+    );
+}
+
+/** Operator rules, saved views and the chips for one list. `fixed` names the parameters the page filters on itself. */
+export function useListFilters(key: string, endpoint: string, fixed: string[], enabled: boolean) {
+    const ui = useI18n();
+    const labels = useRuleLabels();
+    const [rules, setRules] = useState<Rule[]>([]);
+    const views = useSavedViews(key, enabled);
+    const available = useFilterFields(endpoint, enabled);
+    const fields = available.filter((f) => !f.field.endsWith('_id') && !fixed.includes(f.field));
+
+    return {
+        rules,
+        setRules,
+        views,
+        fields,
+        fixed,
+        params: ruleParams(rules),
+        chips: ruleChips(rules, fields, { ...ui, ...labels }, (id) => setRules((r) => r.filter((x) => x.id !== id))),
+    };
+}
+
+/** The saved-views and filter buttons for a list. `fixedValues` are the page's own filters, stored with the view. */
+export function FilterTools({ lf, q, fixedValues, onApply, onChange }: { lf: ReturnType<typeof useListFilters>; q: string; fixedValues: Record<string, string>; onApply: (state: ViewState) => void; onChange: () => void }) {
+    return (
+        <>
+            <SavedViews
+                store={lf.views}
+                current={{ q, filters: { ...fixedValues, ...lf.params } }}
+                onApply={(v) => {
+                    lf.setRules(paramRules(v.filters, lf.fixed));
+                    onApply({ q: v.q, filters: Object.fromEntries(Object.entries(v.filters).filter(([k]) => lf.fixed.includes(k))) });
+                }}
+            />
+            <FilterBuilder
+                fields={lf.fields}
+                rules={lf.rules}
+                onChange={(r) => {
+                    lf.setRules(r);
+                    onChange();
+                }}
+            />
+        </>
     );
 }

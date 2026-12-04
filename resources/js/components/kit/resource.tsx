@@ -16,8 +16,7 @@ import { Confirm } from './overlays';
 import { FilterBar, Menu, Pagination, type ActiveFilter } from './navigation';
 import { KanbanBoard } from './advanced';
 import { SelectInput } from './fields';
-import { FilterBuilder, paramRules, ruleChips, ruleParams, useFilterFields, useRuleLabels, type Rule } from './filterbuilder';
-import { SavedViews, useSavedViews } from './views';
+import { FilterTools, useListFilters } from './filterbuilder';
 
 type I18n = ReturnType<typeof useI18n>;
 
@@ -97,14 +96,8 @@ export function ResourceList<T extends { id: number }>({ config, embedded }: { c
     const [busy, setBusy] = useState(false);
     const [view, setView] = useState<'list' | 'board'>('list');
     const debounced = useDebounced(q);
-    const [rules, setRules] = useState<Rule[]>([]);
-    const views = useSavedViews(config.key, !!config.filterable);
-    const builtFields = useFilterFields(config.endpoint, !!config.filterable);
-    const ruleLabels = useRuleLabels();
-    const fixedParams = (config.filters ?? []).map((f) => f.param);
-    const builderFields = builtFields.filter((f) => !f.field.endsWith('_id') && !fixedParams.includes(f.field));
-
-    const params: Record<string, string | number | boolean | null> = { q: debounced, page: page > 1 ? page : null, ...ruleParams(rules) };
+    const lf = useListFilters(config.key, config.endpoint, (config.filters ?? []).map((f) => f.param), !!config.filterable);
+    const params: Record<string, string | number | boolean | null> = { q: debounced, page: page > 1 ? page : null, ...lf.params };
     for (const f of config.filters ?? []) {
         const v = filters[f.param] ?? '';
         params[f.param] = f.kind === 'segmented' && f.query ? f.query(v) : v;
@@ -134,7 +127,7 @@ export function ResourceList<T extends { id: number }>({ config, embedded }: { c
         if (f.kind === 'select') active.push({ key: f.param, label: `${t(f.label)}: ${t(f.options.find((o) => o.value === v)?.label ?? f.label)}`, onRemove: () => setFilter(f.param, '') });
     }
 
-    active.push(...ruleChips(rules, builderFields, { ...ui, ...ruleLabels }, (id) => setRules((r) => r.filter((x) => x.id !== id))));
+    active.push(...lf.chips);
 
     const remove = async () => {
         if (!removing) return;
@@ -207,31 +200,22 @@ export function ResourceList<T extends { id: number }>({ config, embedded }: { c
                 active={active}
                 onClear={() => {
                     setFilters({});
-                    setRules([]);
+                    lf.setRules([]);
                 }}
                 trailing={embedded ? create : undefined}
             >
                 {config.filterable && (
-                    <>
-                        <SavedViews
-                            store={views}
-                            current={{ q, filters: { ...filters, ...ruleParams(rules) } }}
-                            onApply={(v) => {
-                                setQ(v.q);
-                                setFilters(Object.fromEntries(Object.entries(v.filters).filter(([k]) => fixedParams.includes(k))));
-                                setRules(paramRules(v.filters, fixedParams));
-                                setPage(1);
-                            }}
-                        />
-                        <FilterBuilder
-                            fields={builderFields}
-                            rules={rules}
-                            onChange={(r) => {
-                                setRules(r);
-                                setPage(1);
-                            }}
-                        />
-                    </>
+                    <FilterTools
+                        lf={lf}
+                        q={q}
+                        fixedValues={filters}
+                        onChange={() => setPage(1)}
+                        onApply={(v) => {
+                            setQ(v.q);
+                            setFilters(v.filters);
+                            setPage(1);
+                        }}
+                    />
                 )}
                 {(config.filters ?? []).map((f) =>
                     f.kind === 'segmented' ? (
