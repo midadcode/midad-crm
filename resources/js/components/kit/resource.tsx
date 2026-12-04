@@ -16,6 +16,7 @@ import { Confirm } from './overlays';
 import { FilterBar, Menu, Pagination, type ActiveFilter } from './navigation';
 import { KanbanBoard } from './advanced';
 import { SelectInput } from './fields';
+import { FilterBuilder, paramRules, ruleChips, ruleParams, useFilterFields, useRuleLabels, type Rule } from './filterbuilder';
 import { SavedViews, useSavedViews } from './views';
 
 type I18n = ReturnType<typeof useI18n>;
@@ -59,6 +60,8 @@ export type ResourceConfig<T extends { id: number }> = {
     /** Where a row click goes. Omit to open the edit drawer. */
     href?: (row: T) => string;
     csv?: 'contacts' | 'companies';
+    /** The API serves /{endpoint}/filters and saved views for this list: adds the operator filter builder and saved views. */
+    filterable?: boolean;
     /** Set false when editing happens on the detail page, so the row menu only offers Delete. */
     editable?: boolean;
     /** Wider create drawer, for builders. */
@@ -94,9 +97,14 @@ export function ResourceList<T extends { id: number }>({ config, embedded }: { c
     const [busy, setBusy] = useState(false);
     const [view, setView] = useState<'list' | 'board'>('list');
     const debounced = useDebounced(q);
-    const views = useSavedViews(config.key);
+    const [rules, setRules] = useState<Rule[]>([]);
+    const views = useSavedViews(config.key, !!config.filterable);
+    const builtFields = useFilterFields(config.endpoint, !!config.filterable);
+    const ruleLabels = useRuleLabels();
+    const fixedParams = (config.filters ?? []).map((f) => f.param);
+    const builderFields = builtFields.filter((f) => !f.field.endsWith('_id') && !fixedParams.includes(f.field));
 
-    const params: Record<string, string | number | boolean | null> = { q: debounced, page: page > 1 ? page : null };
+    const params: Record<string, string | number | boolean | null> = { q: debounced, page: page > 1 ? page : null, ...ruleParams(rules) };
     for (const f of config.filters ?? []) {
         const v = filters[f.param] ?? '';
         params[f.param] = f.kind === 'segmented' && f.query ? f.query(v) : v;
@@ -125,6 +133,8 @@ export function ResourceList<T extends { id: number }>({ config, embedded }: { c
         if (!v) continue;
         if (f.kind === 'select') active.push({ key: f.param, label: `${t(f.label)}: ${t(f.options.find((o) => o.value === v)?.label ?? f.label)}`, onRemove: () => setFilter(f.param, '') });
     }
+
+    active.push(...ruleChips(rules, builderFields, ruleLabels, (id) => setRules((r) => r.filter((x) => x.id !== id))));
 
     const remove = async () => {
         if (!removing) return;
@@ -195,19 +205,33 @@ export function ResourceList<T extends { id: number }>({ config, embedded }: { c
                 }
                 placeholder={config.searchPlaceholder ? t(config.searchPlaceholder) : undefined}
                 active={active}
-                onClear={() => setFilters({})}
+                onClear={() => {
+                    setFilters({});
+                    setRules([]);
+                }}
                 trailing={embedded ? create : undefined}
             >
-                {(config.searchPlaceholder || config.filters) && (
-                    <SavedViews
-                        store={views}
-                        current={{ q, filters }}
-                        onApply={(v) => {
-                            setQ(v.q);
-                            setFilters(v.filters);
-                            setPage(1);
-                        }}
-                    />
+                {config.filterable && (
+                    <>
+                        <SavedViews
+                            store={views}
+                            current={{ q, filters: { ...filters, ...ruleParams(rules) } }}
+                            onApply={(v) => {
+                                setQ(v.q);
+                                setFilters(Object.fromEntries(Object.entries(v.filters).filter(([k]) => fixedParams.includes(k))));
+                                setRules(paramRules(v.filters, fixedParams));
+                                setPage(1);
+                            }}
+                        />
+                        <FilterBuilder
+                            fields={builderFields}
+                            rules={rules}
+                            onChange={(r) => {
+                                setRules(r);
+                                setPage(1);
+                            }}
+                        />
+                    </>
                 )}
                 {(config.filters ?? []).map((f) =>
                     f.kind === 'segmented' ? (
