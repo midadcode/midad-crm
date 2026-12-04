@@ -3,6 +3,7 @@ package csvex
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	encsv "encoding/csv"
 	"errors"
@@ -10,9 +11,12 @@ import (
 	"strconv"
 	"strings"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"app/custom"
 	"app/models"
 )
 
@@ -137,6 +141,47 @@ var companyColumns = []string{
 	"name", "domain", "industry", "employees", "phone", "city", "country", "notes", "owner_email",
 }
 
+// customHeader appends a module's custom field keys to a CSV header, so an
+// export carries every active field and an import can read it back.
+func customHeader(base []string, defs []models.FieldDefinition) []string {
+	header := make([]string, 0, len(base)+len(defs))
+	header = append(header, base...)
+	for _, def := range defs {
+		header = append(header, def.Key)
+	}
+	return header
+}
+
+// customRow renders a record's custom values in header order.
+func customRow(defs []models.FieldDefinition, values map[string]any) []string {
+	row := make([]string, len(defs))
+	for i, def := range defs {
+		row[i] = safeCell(custom.Cell(values[def.Key]))
+	}
+	return row
+}
+
+// customPayload reads a row's custom cells, so the import can validate them
+// exactly as the API does.
+func customPayload(defs []models.FieldDefinition, header, row []string) map[string]any {
+	payload := map[string]any{}
+	for _, def := range defs {
+		if cell := field(header, row, def.Key); cell != "" {
+			payload[def.Key] = custom.Text(def, cell)
+		}
+	}
+	return payload
+}
+
+// problem renders validation errors as one line for the row report.
+func problem(errs validation.Errors) string {
+	parts := make([]string, 0, len(errs))
+	for _, err := range errs {
+		parts = append(parts, strings.Join(err.Messages, " "))
+	}
+	return strings.Join(parts, " ")
+}
+
 func ExportContacts(r *web.Request) *web.Response {
 	contacts, err := model.Query[models.Contact]().With("company", "owner").
 		OrderBy("last_name").OrderBy("first_name").OrderBy("id").Get(r)
@@ -144,9 +189,22 @@ func ExportContacts(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	defs, err := custom.Definitions(r, custom.Contacts)
+	if err != nil {
+		return web.Fail(err)
+	}
+	ids := make([]int64, len(contacts))
+	for i := range contacts {
+		ids[i] = contacts[i].ID
+	}
+	values, err := custom.Load(r, defs, ids)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	buf := &bytes.Buffer{}
 	out := encsv.NewWriter(buf)
-	_ = out.Write(contactColumns)
+	_ = out.Write(customHeader(contactColumns, defs))
 	for _, c := range contacts {
 		row := []string{
 			safeCell(c.FirstName), safeCell(c.LastName), safeCell(c.Email),
@@ -159,7 +217,7 @@ func ExportContacts(r *web.Request) *web.Response {
 		if c.Owner != nil {
 			row[9] = c.Owner.Email
 		}
-		_ = out.Write(row)
+		_ = out.Write(append(row, customRow(defs, values[c.ID])...))
 	}
 	out.Flush()
 
@@ -176,6 +234,10 @@ func ImportContacts(r *web.Request) *web.Response {
 	header, reader, fail := rows(r, file)
 	if fail != nil {
 		return fail
+	}
+	defs, err := custom.Definitions(r, custom.Contacts)
+	if err != nil {
+		return web.Fail(err)
 	}
 
 	rep := &report{}
@@ -249,6 +311,11 @@ func ImportContacts(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		if err == nil {
+			customValues, invalid := custom.Validate(r, defs, customPayload(defs, header, row), true)
+			if len(invalid) > 0 {
+				rep.fail(line+1, problem(invalid))
+				continue
+			}
 			existing.FirstName, existing.LastName = first, last
 			existing.Status = status
 			if v := optional(field(header, row, "phone")); v != nil {
@@ -269,10 +336,22 @@ func ImportContacts(r *web.Request) *web.Response {
 			if ownerID != nil {
 				existing.OwnerID = ownerID
 			}
-			if err := model.Save(r, &existing); err != nil {
+			err := db.Transaction(r, func(ctx context.Context) error {
+				if err := model.Save(ctx, &existing); err != nil {
+					return err
+				}
+				return custom.Save(ctx, defs, existing.ID, customValues)
+			})
+			if err != nil {
 				return web.Fail(err)
 			}
 			rep.Updated++
+			continue
+		}
+
+		customValues, invalid := custom.Validate(r, defs, customPayload(defs, header, row), false)
+		if len(invalid) > 0 {
+			rep.fail(line+1, problem(invalid))
 			continue
 		}
 
@@ -282,7 +361,7 @@ func ImportContacts(r *web.Request) *web.Response {
 			LeadSource: optional(field(header, row, "lead_source")), Notes: optional(field(header, row, "notes")),
 			CompanyID: companyID, OwnerID: ownerID,
 		}
-		if err := model.Create(r, &contact); err != nil {
+		if err := custom.Create(r, defs, &contact, func(c *models.Contact) int64 { return c.ID }, customValues); err != nil {
 			rep.fail(line+1, "The email is taken by a deleted or conflicting record.")
 			continue
 		}
@@ -298,9 +377,22 @@ func ExportCompanies(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	defs, err := custom.Definitions(r, custom.Companies)
+	if err != nil {
+		return web.Fail(err)
+	}
+	ids := make([]int64, len(companies))
+	for i := range companies {
+		ids[i] = companies[i].ID
+	}
+	values, err := custom.Load(r, defs, ids)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	buf := &bytes.Buffer{}
 	out := encsv.NewWriter(buf)
-	_ = out.Write(companyColumns)
+	_ = out.Write(customHeader(companyColumns, defs))
 	for _, c := range companies {
 		row := []string{
 			safeCell(c.Name), safeCell(deref(c.Domain)), safeCell(deref(c.Industry)), "",
@@ -312,7 +404,7 @@ func ExportCompanies(r *web.Request) *web.Response {
 		if c.Owner != nil {
 			row[8] = c.Owner.Email
 		}
-		_ = out.Write(row)
+		_ = out.Write(append(row, customRow(defs, values[c.ID])...))
 	}
 	out.Flush()
 
@@ -329,6 +421,10 @@ func ImportCompanies(r *web.Request) *web.Response {
 	header, reader, fail := rows(r, file)
 	if fail != nil {
 		return fail
+	}
+	defs, err := custom.Definitions(r, custom.Companies)
+	if err != nil {
+		return web.Fail(err)
 	}
 
 	rep := &report{}
@@ -380,6 +476,11 @@ func ImportCompanies(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		if err == nil {
+			customValues, invalid := custom.Validate(r, defs, customPayload(defs, header, row), true)
+			if len(invalid) > 0 {
+				rep.fail(line+1, problem(invalid))
+				continue
+			}
 			if v := optional(field(header, row, "domain")); v != nil {
 				existing.Domain = v
 			}
@@ -404,10 +505,22 @@ func ImportCompanies(r *web.Request) *web.Response {
 			if ownerID != nil {
 				existing.OwnerID = ownerID
 			}
-			if err := model.Save(r, &existing); err != nil {
+			err := db.Transaction(r, func(ctx context.Context) error {
+				if err := model.Save(ctx, &existing); err != nil {
+					return err
+				}
+				return custom.Save(ctx, defs, existing.ID, customValues)
+			})
+			if err != nil {
 				return web.Fail(err)
 			}
 			rep.Updated++
+			continue
+		}
+
+		customValues, invalid := custom.Validate(r, defs, customPayload(defs, header, row), false)
+		if len(invalid) > 0 {
+			rep.fail(line+1, problem(invalid))
 			continue
 		}
 
@@ -416,7 +529,7 @@ func ImportCompanies(r *web.Request) *web.Response {
 			Employees: employees, Phone: optional(field(header, row, "phone")), City: optional(field(header, row, "city")),
 			Country: optional(field(header, row, "country")), Notes: optional(field(header, row, "notes")), OwnerID: ownerID,
 		}
-		if err := model.Create(r, &company); err != nil {
+		if err := custom.Create(r, defs, &company, func(c *models.Company) int64 { return c.ID }, customValues); err != nil {
 			return web.Fail(err)
 		}
 		rep.Created++

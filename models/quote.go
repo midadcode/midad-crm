@@ -22,6 +22,9 @@ type Quote struct {
 	CreatedAt  time.Time  `json:"created_at"`
 	UpdatedAt  time.Time  `json:"updated_at"`
 
+	// Custom holds this record's custom field values, keyed by field key.
+	Custom map[string]any `json:"custom" db:"-"`
+
 	Company *Company    `json:"company,omitzero" model:"belongs_to"`
 	Contact *Contact    `json:"contact,omitzero" model:"belongs_to"`
 	Deal    *Deal       `json:"deal,omitzero" model:"belongs_to"`

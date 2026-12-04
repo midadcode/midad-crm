@@ -1,6 +1,7 @@
 package deals
 
 import (
+	"context"
 	"errors"
 	"slices"
 
@@ -12,13 +13,15 @@ import (
 	"go.laravel.com/web"
 
 	"app/actions"
+	"app/custom"
 	"app/filters"
 	"app/models"
 )
 
 // FilterSpec is the deal list's filterable fields, served to the filter
 // builder at /deals/filters and applied by Index. status and stage_id stay
-// module-specific parameters: status maps stage kinds to stage IDs.
+// module-specific parameters: status maps stage kinds to stage IDs. Custom
+// fields join the spec at request time.
 var FilterSpec = filters.Spec{
 	"title":             {Column: "title", Kind: filters.String},
 	"amount_cents":      {Column: "amount_cents", Kind: filters.Integer},
@@ -34,9 +37,21 @@ var FilterSpec = filters.Spec{
 }
 
 // Filters lists the filterable fields and operators for the UI's filter
-// builder.
+// builder, custom fields included.
 func Filters(r *web.Request) *web.Response {
-	return web.JSON(map[string]any{"data": filters.Meta(FilterSpec)})
+	spec, _, err := custom.FilterSpec(r, custom.Deals, FilterSpec)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(map[string]any{"data": filters.Meta(spec)})
+}
+
+func setCustom(deal *models.Deal, values map[string]any) {
+	deal.Custom = values
+}
+
+func attach(r *web.Request, defs []models.FieldDefinition, items []models.Deal) error {
+	return custom.Attach(r, defs, items, func(d *models.Deal) int64 { return d.ID }, setCustom)
 }
 
 type listQuery struct {
@@ -46,15 +61,16 @@ type listQuery struct {
 }
 
 type StoreDeal struct {
-	Title           string     `json:"title"`
-	CompanyID       *int64     `json:"company_id"`
-	ContactID       *int64     `json:"contact_id"`
-	PipelineStageID *int64     `json:"pipeline_stage_id"`
-	OwnerID         *int64     `json:"owner_id"`
-	AmountCents     int64      `json:"amount_cents"`
-	Currency        string     `json:"currency"`
-	ExpectedCloseOn *date.Date `json:"expected_close_on"`
-	Notes           *string    `json:"notes"`
+	Title           string         `json:"title"`
+	CompanyID       *int64         `json:"company_id"`
+	ContactID       *int64         `json:"contact_id"`
+	PipelineStageID *int64         `json:"pipeline_stage_id"`
+	OwnerID         *int64         `json:"owner_id"`
+	AmountCents     int64          `json:"amount_cents"`
+	Currency        string         `json:"currency"`
+	ExpectedCloseOn *date.Date     `json:"expected_close_on"`
+	Notes           *string        `json:"notes"`
+	Custom          map[string]any `json:"custom"`
 }
 
 func (f *StoreDeal) Rules() validation.Rules {
@@ -79,6 +95,7 @@ type UpdateDeal struct {
 	Currency        validation.Sometimes[string]     `json:"currency"`
 	ExpectedCloseOn validation.Sometimes[*date.Date] `json:"expected_close_on"`
 	Notes           validation.Sometimes[*string]    `json:"notes"`
+	Custom          map[string]any                   `json:"custom"`
 }
 
 func (f *UpdateDeal) Rules() validation.Rules {
@@ -101,7 +118,11 @@ func Index(r *web.Request) *web.Response {
 	if input.Status != "" && !slices.Contains(models.StageKinds, input.Status) {
 		return web.Invalid("status", "The selected status is invalid.")
 	}
-	clauses, err := filters.Parse(r.URL.Query(), FilterSpec)
+	spec, defs, err := custom.FilterSpec(r, custom.Deals, FilterSpec)
+	if err != nil {
+		return web.Fail(err)
+	}
+	clauses, err := filters.Parse(r.URL.Query(), spec)
 	if err != nil {
 		var invalid *filters.Error
 		if errors.As(err, &invalid) {
@@ -125,9 +146,21 @@ func Index(r *web.Request) *web.Response {
 		}
 		query = query.WhereIn("pipeline_stage_id", stageIDs)
 	}
+	if sort := r.URL.Query().Get("sort"); sort != "" {
+		var ok bool
+		query = query.Reorder()
+		if query, ok = filters.Order(query, "deals", sort, spec); !ok {
+			return web.Invalid("sort", "The sort field is not filterable on this module.")
+		}
+	}
 
 	page, err := query.Paginate(r, r.Page(25))
 	if err != nil {
+		return web.Fail(err)
+	}
+
+	items := page.Items()
+	if err := attach(r, defs, items); err != nil {
 		return web.Fail(err)
 	}
 
@@ -145,6 +178,14 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	defs, err := custom.Definitions(r, custom.Deals)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := custom.AttachOne(r, defs, &loaded, loaded.ID, setCustom); err != nil {
+		return web.Fail(err)
+	}
+
 	return web.JSON(map[string]any{"data": loaded})
 }
 
@@ -152,6 +193,15 @@ func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[StoreDeal]()
 	if err != nil {
 		return web.Fail(err)
+	}
+
+	defs, err := custom.Definitions(r, custom.Deals)
+	if err != nil {
+		return web.Fail(err)
+	}
+	values, invalid := custom.Validate(r, defs, form.Custom, false)
+	if len(invalid) > 0 {
+		return web.InvalidErrors(invalid)
 	}
 
 	var stage models.PipelineStage
@@ -176,7 +226,10 @@ func Store(r *web.Request) *web.Response {
 		now := date.Now(r)
 		deal.ClosedAt = &now
 	}
-	if err := model.Create(r, &deal); err != nil {
+	if err := custom.Create(r, defs, &deal, func(d *models.Deal) int64 { return d.ID }, values); err != nil {
+		return web.Fail(err)
+	}
+	if err := custom.AttachOne(r, defs, &deal, deal.ID, setCustom); err != nil {
 		return web.Fail(err)
 	}
 
@@ -194,11 +247,25 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	err = model.Update(r, &deal, db.Values{
-		"title": form.Title, "company_id": form.CompanyID, "contact_id": form.ContactID, "owner_id": form.OwnerID,
-		"amount_cents": form.AmountCents, "currency": form.Currency, "expected_close_on": form.ExpectedCloseOn, "notes": form.Notes,
+	defs, err := custom.Definitions(r, custom.Deals)
+	if err != nil {
+		return web.Fail(err)
+	}
+	values, invalid := custom.Validate(r, defs, form.Custom, true)
+	if len(invalid) > 0 {
+		return web.InvalidErrors(invalid)
+	}
+
+	err = custom.Update(r, defs, deal.ID, values, func(ctx context.Context) error {
+		return model.Update(ctx, &deal, db.Values{
+			"title": form.Title, "company_id": form.CompanyID, "contact_id": form.ContactID, "owner_id": form.OwnerID,
+			"amount_cents": form.AmountCents, "currency": form.Currency, "expected_close_on": form.ExpectedCloseOn, "notes": form.Notes,
+		})
 	})
 	if err != nil {
+		return web.Fail(err)
+	}
+	if err := custom.AttachOne(r, defs, &deal, deal.ID, setCustom); err != nil {
 		return web.Fail(err)
 	}
 
@@ -211,7 +278,13 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := model.Delete(r, &deal); err != nil {
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := model.Delete(ctx, &deal); err != nil {
+			return err
+		}
+		return custom.Delete(ctx, custom.Deals, deal.ID)
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 

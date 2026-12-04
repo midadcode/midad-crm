@@ -4,9 +4,11 @@ import { useRef, useState } from 'react';
 import { Button } from '@/components/ui';
 import { useApi } from '@/lib/api';
 import { useI18n, type TKey } from '@/lib/i18n';
+import { DatePicker, fromISODate, toISODate } from './extras';
 import { SelectInput, TextInput } from './fields';
 import { ease, useDismiss } from './shared';
 import type { ActiveFilter } from './navigation';
+import { SavedViews, useSavedViews, type ViewState } from './views';
 
 export type FieldMeta = { field: string; kind: 'string' | 'integer' | 'date' | 'datetime'; operators: string[] };
 export type Rule = { id: string; field: string; op: string; value: string };
@@ -48,29 +50,44 @@ export function useRuleLabels() {
     };
 }
 
-export function ruleChips(rules: Rule[], fields: FieldMeta[], labels: ReturnType<typeof useRuleLabels>, remove: (id: string) => void): ActiveFilter[] {
+export function ruleChips(rules: Rule[], fields: FieldMeta[], ui: ReturnType<typeof useI18n> & ReturnType<typeof useRuleLabels>, remove: (id: string) => void): ActiveFilter[] {
     return rules.filter(complete).map((r) => {
         const kind = fields.find((f) => f.field === r.field)?.kind ?? 'string';
-        return { key: r.id, label: `${labels.field(r.field)} ${labels.op(r.op, kind)} ${r.value.replace(',', ' – ')}`, onRemove: () => remove(r.id) };
+        const show = (v: string) => (kind === 'date' || kind === 'datetime' ? ui.date(fromISODate(v).toISOString()) : v);
+        const value = r.value.split(',').map(show).join(' – ');
+        return { key: r.id, label: `${ui.field(r.field)} ${ui.op(r.op, kind)} ${value}`, onRemove: () => remove(r.id) };
     });
 }
 
 function ValueInput({ rule, kind, label, onChange }: { rule: Rule; kind: FieldMeta['kind']; label: string; onChange: (v: string) => void }) {
-    const type = kind === 'integer' ? 'number' : kind === 'string' ? 'text' : 'date';
-    const common = { type, 'aria-label': label, dir: type === 'text' ? undefined : ('ltr' as const), className: '!h-9' };
+    const { t } = useI18n();
+    if (kind === 'date' || kind === 'datetime') {
+        const picker = (value: string, set: (v: string) => void, name: string) => (
+            <DatePicker compact label={`${label}: ${name}`} placeholder={name} value={value ? fromISODate(value) : null} onChange={(d) => set(d ? toISODate(d) : '')} />
+        );
+        if (rule.op !== 'between') return <div className="min-w-0 flex-1">{picker(rule.value, onChange, t('filters.value'))}</div>;
+        const [low = '', high = ''] = rule.value.split(',');
+        return (
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+                <div className="min-w-0 flex-1">{picker(low, (v) => onChange(`${v},${high}`), t('filters.from'))}</div>
+                <span className="text-muted">–</span>
+                <div className="min-w-0 flex-1">{picker(high, (v) => onChange(`${low},${v}`), t('filters.to'))}</div>
+            </div>
+        );
+    }
     if (rule.op === 'between') {
         const [low = '', high = ''] = rule.value.split(',');
         return (
             <div className="flex min-w-0 flex-1 items-center gap-2">
-                <TextInput {...common} value={low} onChange={(e) => onChange(`${e.target.value},${high}`)} />
+                <TextInput type="number" dir="ltr" aria-label={`${label}: ${t('filters.from')}`} placeholder={t('filters.from')} className="!h-9" value={low} onChange={(e) => onChange(`${e.target.value},${high}`)} />
                 <span className="text-muted">–</span>
-                <TextInput {...common} value={high} onChange={(e) => onChange(`${low},${e.target.value}`)} />
+                <TextInput type="number" dir="ltr" aria-label={`${label}: ${t('filters.to')}`} placeholder={t('filters.to')} className="!h-9" value={high} onChange={(e) => onChange(`${low},${e.target.value}`)} />
             </div>
         );
     }
     return (
         <div className="min-w-0 flex-1">
-            <TextInput {...common} value={rule.value} placeholder={rule.op === 'in' ? 'a, b, c' : undefined} onChange={(e) => onChange(e.target.value)} />
+            <TextInput type={kind === 'integer' && rule.op !== 'in' ? 'number' : 'text'} dir={kind === 'integer' ? 'ltr' : undefined} aria-label={label} placeholder={rule.op === 'in' ? 'a, b, c' : undefined} className="!h-9" value={rule.value} onChange={(e) => onChange(e.target.value)} />
         </div>
     );
 }
@@ -106,7 +123,7 @@ export function FilterBuilder({ fields, rules, onChange }: { fields: FieldMeta[]
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, scale: 0.97 }}
                         transition={{ duration: 0.16, ease }}
-                        className="absolute start-0 top-full z-40 mt-1.5 w-[34rem] max-w-[calc(100vw-2rem)] max-sm:fixed max-sm:inset-x-4 max-sm:top-auto max-sm:w-auto rounded-xl border border-line-strong bg-card p-3 shadow-[0_12px_32px_-12px_rgb(28_27_25/0.3)]"
+                        className="absolute start-0 top-full z-40 mt-1.5 w-[40rem] max-w-[calc(100vw-2rem)] max-sm:fixed max-sm:inset-x-4 max-sm:top-auto max-sm:w-auto rounded-xl border border-line-strong bg-card p-3 shadow-[0_12px_32px_-12px_rgb(28_27_25/0.3)]"
                     >
                         {rules.length === 0 && <p className="px-1 pb-3 pt-1 text-sm text-muted">{t('filters.none')}</p>}
                         <ul className="grid gap-2.5">
@@ -154,5 +171,49 @@ export function FilterBuilder({ fields, rules, onChange }: { fields: FieldMeta[]
                 )}
             </AnimatePresence>
         </div>
+    );
+}
+
+/** Operator rules, saved views and the chips for one list. `fixed` names the parameters the page filters on itself. */
+export function useListFilters(key: string, endpoint: string, fixed: string[], enabled: boolean) {
+    const ui = useI18n();
+    const labels = useRuleLabels();
+    const [rules, setRules] = useState<Rule[]>([]);
+    const views = useSavedViews(key, enabled);
+    const available = useFilterFields(endpoint, enabled);
+    const fields = available.filter((f) => !f.field.endsWith('_id') && !fixed.includes(f.field));
+
+    return {
+        rules,
+        setRules,
+        views,
+        fields,
+        fixed,
+        params: ruleParams(rules),
+        chips: ruleChips(rules, fields, { ...ui, ...labels }, (id) => setRules((r) => r.filter((x) => x.id !== id))),
+    };
+}
+
+/** The saved-views and filter buttons for a list. `fixedValues` are the page's own filters, stored with the view. */
+export function FilterTools({ lf, q, fixedValues, onApply, onChange }: { lf: ReturnType<typeof useListFilters>; q: string; fixedValues: Record<string, string>; onApply: (state: ViewState) => void; onChange: () => void }) {
+    return (
+        <>
+            <SavedViews
+                store={lf.views}
+                current={{ q, filters: { ...fixedValues, ...lf.params } }}
+                onApply={(v) => {
+                    lf.setRules(paramRules(v.filters, lf.fixed));
+                    onApply({ q: v.q, filters: Object.fromEntries(Object.entries(v.filters).filter(([k]) => lf.fixed.includes(k))) });
+                }}
+            />
+            <FilterBuilder
+                fields={lf.fields}
+                rules={lf.rules}
+                onChange={(r) => {
+                    lf.setRules(r);
+                    onChange();
+                }}
+            />
+        </>
     );
 }

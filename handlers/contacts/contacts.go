@@ -1,6 +1,7 @@
 package contacts
 
 import (
+	"context"
 	"errors"
 
 	"go.laravel.com/db"
@@ -9,12 +10,14 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/custom"
 	"app/filters"
 	"app/models"
 )
 
 // FilterSpec is the contact list's filterable fields, served to the filter
-// builder at /contacts/filters and applied by Index.
+// builder at /contacts/filters and applied by Index. Custom fields join it at
+// request time, so they filter exactly like these.
 var FilterSpec = filters.Spec{
 	"first_name":  {Column: "first_name", Kind: filters.String},
 	"last_name":   {Column: "last_name", Kind: filters.String},
@@ -30,9 +33,23 @@ var FilterSpec = filters.Spec{
 }
 
 // Filters lists the filterable fields and operators for the UI's filter
-// builder.
+// builder, custom fields included.
 func Filters(r *web.Request) *web.Response {
-	return web.JSON(map[string]any{"data": filters.Meta(FilterSpec)})
+	spec, _, err := custom.FilterSpec(r, custom.Contacts, FilterSpec)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(map[string]any{"data": filters.Meta(spec)})
+}
+
+// setCustom copies a contact's custom values onto the model for serialization.
+func setCustom(contact *models.Contact, values map[string]any) {
+	contact.Custom = values
+}
+
+// attach loads the custom values of a page of contacts.
+func attach(r *web.Request, defs []models.FieldDefinition, items []models.Contact) error {
+	return custom.Attach(r, defs, items, func(c *models.Contact) int64 { return c.ID }, setCustom)
 }
 
 type listQuery struct {
@@ -40,16 +57,17 @@ type listQuery struct {
 }
 
 type StoreContact struct {
-	CompanyID  *int64  `json:"company_id"`
-	FirstName  string  `json:"first_name"`
-	LastName   string  `json:"last_name"`
-	Email      string  `json:"email"`
-	Phone      *string `json:"phone"`
-	JobTitle   *string `json:"job_title"`
-	LeadSource *string `json:"lead_source"`
-	Status     string  `json:"status"`
-	Notes      *string `json:"notes"`
-	OwnerID    *int64  `json:"owner_id"`
+	CompanyID  *int64         `json:"company_id"`
+	FirstName  string         `json:"first_name"`
+	LastName   string         `json:"last_name"`
+	Email      string         `json:"email"`
+	Phone      *string        `json:"phone"`
+	JobTitle   *string        `json:"job_title"`
+	LeadSource *string        `json:"lead_source"`
+	Status     string         `json:"status"`
+	Notes      *string        `json:"notes"`
+	OwnerID    *int64         `json:"owner_id"`
+	Custom     map[string]any `json:"custom"`
 }
 
 func (f *StoreContact) Rules() validation.Rules {
@@ -78,6 +96,7 @@ type UpdateContact struct {
 	Status     validation.Sometimes[string]  `json:"status"`
 	Notes      validation.Sometimes[*string] `json:"notes"`
 	OwnerID    validation.Sometimes[*int64]  `json:"owner_id"`
+	Custom     map[string]any                `json:"custom"`
 }
 
 func (f *UpdateContact) Rules() validation.Rules {
@@ -100,7 +119,11 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	clauses, err := filters.Parse(r.URL.Query(), FilterSpec)
+	spec, defs, err := custom.FilterSpec(r, custom.Contacts, FilterSpec)
+	if err != nil {
+		return web.Fail(err)
+	}
+	clauses, err := filters.Parse(r.URL.Query(), spec)
 	if err != nil {
 		var invalid *filters.Error
 		if errors.As(err, &invalid) {
@@ -117,9 +140,21 @@ func Index(r *web.Request) *web.Response {
 		})
 	}
 	query = filters.Apply(query, clauses)
+	if sort := r.URL.Query().Get("sort"); sort != "" {
+		var ok bool
+		query = query.Reorder()
+		if query, ok = filters.Order(query, "contacts", sort, spec); !ok {
+			return web.Invalid("sort", "The sort field is not filterable on this module.")
+		}
+	}
 
 	page, err := query.Paginate(r, r.Page(25))
 	if err != nil {
+		return web.Fail(err)
+	}
+
+	items := page.Items()
+	if err := attach(r, defs, items); err != nil {
 		return web.Fail(err)
 	}
 
@@ -137,6 +172,14 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	defs, err := custom.Definitions(r, custom.Contacts)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := custom.AttachOne(r, defs, &loaded, loaded.ID, setCustom); err != nil {
+		return web.Fail(err)
+	}
+
 	return web.JSON(map[string]any{"data": loaded})
 }
 
@@ -144,6 +187,15 @@ func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[StoreContact]()
 	if err != nil {
 		return web.Fail(err)
+	}
+
+	defs, err := custom.Definitions(r, custom.Contacts)
+	if err != nil {
+		return web.Fail(err)
+	}
+	values, invalid := custom.Validate(r, defs, form.Custom, false)
+	if len(invalid) > 0 {
+		return web.InvalidErrors(invalid)
 	}
 
 	status := form.Status
@@ -156,7 +208,10 @@ func Store(r *web.Request) *web.Response {
 		Phone: form.Phone, JobTitle: form.JobTitle, LeadSource: form.LeadSource, Status: status, Notes: form.Notes,
 		OwnerID: form.OwnerID,
 	}
-	if err := model.Create(r, &contact); err != nil {
+	if err := custom.Create(r, defs, &contact, func(c *models.Contact) int64 { return c.ID }, values); err != nil {
+		return web.Fail(err)
+	}
+	if err := custom.AttachOne(r, defs, &contact, contact.ID, setCustom); err != nil {
 		return web.Fail(err)
 	}
 
@@ -174,6 +229,15 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	defs, err := custom.Definitions(r, custom.Contacts)
+	if err != nil {
+		return web.Fail(err)
+	}
+	values, invalid := custom.Validate(r, defs, form.Custom, true)
+	if len(invalid) > 0 {
+		return web.InvalidErrors(invalid)
+	}
+
 	if form.Email.Present && form.Email.Value != contact.Email {
 		taken, err := model.Query[models.Contact]().WhereEq("email", form.Email.Value).WhereNe("id", contact.ID).Exists(r)
 		if err != nil {
@@ -184,12 +248,17 @@ func Update(r *web.Request) *web.Response {
 		}
 	}
 
-	err = model.Update(r, &contact, db.Values{
-		"company_id": form.CompanyID, "first_name": form.FirstName, "last_name": form.LastName, "email": form.Email,
-		"phone": form.Phone, "job_title": form.JobTitle, "lead_source": form.LeadSource, "status": form.Status, "notes": form.Notes,
-		"owner_id": form.OwnerID,
+	err = custom.Update(r, defs, contact.ID, values, func(ctx context.Context) error {
+		return model.Update(ctx, &contact, db.Values{
+			"company_id": form.CompanyID, "first_name": form.FirstName, "last_name": form.LastName, "email": form.Email,
+			"phone": form.Phone, "job_title": form.JobTitle, "lead_source": form.LeadSource, "status": form.Status, "notes": form.Notes,
+			"owner_id": form.OwnerID,
+		})
 	})
 	if err != nil {
+		return web.Fail(err)
+	}
+	if err := custom.AttachOne(r, defs, &contact, contact.ID, setCustom); err != nil {
 		return web.Fail(err)
 	}
 
@@ -202,7 +271,13 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := model.Delete(r, &contact); err != nil {
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := model.Delete(ctx, &contact); err != nil {
+			return err
+		}
+		return custom.Delete(ctx, custom.Contacts, contact.ID)
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 
